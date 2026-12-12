@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Appointment booking for a barber shop"
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi>=0.167.0",
+    "psycopg[binary]>=3.3.10",
+    "sqlalchemy>=2.1.10",
     "tzdata>=2026.6",
     "uvicorn[standard]>=0.56.0",
 ]
