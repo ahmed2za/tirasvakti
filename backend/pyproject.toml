@@ -5,6 +5,7 @@ description = "Appointment booking for a barber shop"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.167.0",
+    "tzdata>=2026.6",
     "uvicorn[standard]>=0.56.0",
 ]
 
