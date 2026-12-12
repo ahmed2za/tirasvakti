@@ -1,0 +1,129 @@
+import copy
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime
+from types import TracebackType
+from typing import Self
+from uuid import UUID
+
+from tirasvakti.domain.availability import WorkingHours
+from tirasvakti.domain.errors import DailyLimitReached, SlotUnavailable
+from tirasvakti.domain.models import Barber, Booking, Service
+from tirasvakti.domain.time import TimeRange
+
+
+@dataclass
+class State:
+    barbers: list[Barber]
+    services: list[Service]
+    hours: dict[tuple[int, int], WorkingHours]
+    closed_days: set[date]
+    blocks: list[tuple[int, TimeRange]]
+    bookings: dict[UUID, tuple[Booking, bytes | None]] = field(default_factory=dict)
+
+
+class FakeBarbers:
+    def __init__(self, uow: FakeUnitOfWork) -> None:
+        self.uow = uow
+
+    def active(self) -> list[Barber]:
+        found = [b for b in self.uow.state.barbers if b.is_active]
+        return sorted(found, key=lambda b: (b.position, b.id))
+
+    def get(self, barber_id: int) -> Barber | None:
+        return next((b for b in self.uow.state.barbers if b.id == barber_id), None)
+
+
+class FakeServices:
+    def __init__(self, uow: FakeUnitOfWork) -> None:
+        self.uow = uow
+
+    def active(self) -> list[Service]:
+        found = [s for s in self.uow.state.services if s.is_active]
+        return sorted(found, key=lambda s: (s.position, s.id))
+
+    def get(self, service_id: int) -> Service | None:
+        return next((s for s in self.uow.state.services if s.id == service_id), None)
+
+
+class FakeSchedule:
+    def __init__(self, uow: FakeUnitOfWork) -> None:
+        self.uow = uow
+
+    def hours(self, barber_id: int, weekday: int) -> WorkingHours | None:
+        return self.uow.state.hours.get((barber_id, weekday))
+
+    def is_closed(self, day: date) -> bool:
+        return day in self.uow.state.closed_days
+
+
+class FakeBookings:
+    """Applies the same overlap and phone rules as migration 0001."""
+
+    def __init__(self, uow: FakeUnitOfWork) -> None:
+        self.uow = uow
+
+    def _active(self) -> list[Booking]:
+        return [b for b, _ in self.uow.state.bookings.values() if b.status == "active"]
+
+    def busy(self, barber_id: int, window: TimeRange) -> list[TimeRange]:
+        spans = [b.span for b in self._active() if b.barber_id == barber_id]
+        spans += [s for bid, s in self.uow.state.blocks if bid == barber_id]
+        return [s for s in spans if s.overlaps(window)]
+
+    def count_active(self, barber_id: int, day: date) -> int:
+        return sum(1 for b in self._active() if b.barber_id == barber_id and b.local_day == day)
+
+    def add(self, booking: Booking, token_hash: bytes) -> None:
+        if booking.barber_id in self.uow.fail_next_add_for:
+            self.uow.fail_next_add_for.discard(booking.barber_id)
+            raise SlotUnavailable("lost the race")
+        if self.busy(booking.barber_id, booking.span):
+            raise SlotUnavailable("time is taken")
+        if booking.source == "web" and any(
+            b.source == "web"
+            and b.customer_phone == booking.customer_phone
+            and b.local_day == booking.local_day
+            for b in self._active()
+        ):
+            raise DailyLimitReached("one booking per phone per day")
+        self.uow.state.bookings[booking.id] = (booking, token_hash)
+
+    def get(self, booking_id: UUID) -> tuple[Booking, bytes | None] | None:
+        return self.uow.state.bookings.get(booking_id)
+
+    def cancel(self, booking_id: UUID, at: datetime) -> None:
+        booking, token_hash = self.uow.state.bookings[booking_id]
+        self.uow.state.bookings[booking_id] = (replace(booking, status="cancelled"), token_hash)
+
+
+class FakeUnitOfWork:
+    def __init__(
+        self,
+        barbers: list[Barber],
+        services: list[Service],
+        hours: dict[tuple[int, int], WorkingHours],
+        closed_days: set[date] | None = None,
+        blocks: list[tuple[int, TimeRange]] | None = None,
+    ) -> None:
+        self._committed = State(barbers, services, hours, closed_days or set(), blocks or [])
+        self.state = self._committed
+        self.fail_next_add_for: set[int] = set()
+        self.barbers = FakeBarbers(self)
+        self.services = FakeServices(self)
+        self.schedule = FakeSchedule(self)
+        self.bookings = FakeBookings(self)
+
+    def __enter__(self) -> Self:
+        self.state = copy.deepcopy(self._committed)
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self.state = self._committed
+
+    def commit(self) -> None:
+        self._committed = copy.deepcopy(self.state)
