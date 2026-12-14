@@ -4,7 +4,7 @@ from typing import Protocol, Self
 from uuid import UUID
 
 from tirasvakti.domain.availability import WorkingHours
-from tirasvakti.domain.models import Barber, Booking, Service
+from tirasvakti.domain.models import Barber, Booking, Owner, Service
 from tirasvakti.domain.time import TimeRange
 
 
@@ -41,6 +41,21 @@ class BookingRepo(Protocol):
     def cancel(self, booking_id: UUID, at: datetime) -> None: ...
 
 
+class OwnerRepo(Protocol):
+    def by_email(self, email: str) -> Owner | None: ...
+    def add(self, email: str, password_hash: str) -> int: ...
+
+
+class SessionRepo(Protocol):
+    def add(self, owner_id: int, token_hash: bytes, expires_at: datetime) -> None: ...
+
+    def owner_for(self, token_hash: bytes, now: datetime) -> Owner | None:
+        """Only sessions that have not expired at `now`."""
+        ...
+
+    def delete(self, token_hash: bytes) -> None: ...
+
+
 class UnitOfWork(Protocol):
     # Read-only, so an adapter may expose its own repository classes.
     @property
@@ -51,6 +66,10 @@ class UnitOfWork(Protocol):
     def schedule(self) -> ScheduleRepo: ...
     @property
     def bookings(self) -> BookingRepo: ...
+    @property
+    def owners(self) -> OwnerRepo: ...
+    @property
+    def sessions(self) -> SessionRepo: ...
 
     def __enter__(self) -> Self: ...
 

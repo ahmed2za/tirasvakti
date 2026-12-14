@@ -40,3 +40,10 @@ class Booking:
     local_day: date
     status: Literal["active", "cancelled"]
     source: Literal["web", "owner"]
+
+
+@dataclass(frozen=True)
+class Owner:
+    id: int
+    email: str
+    password_hash: str

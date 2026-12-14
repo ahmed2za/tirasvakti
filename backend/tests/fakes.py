@@ -7,7 +7,7 @@ from uuid import UUID
 
 from tirasvakti.domain.availability import WorkingHours
 from tirasvakti.domain.errors import DailyLimitReached, SlotUnavailable
-from tirasvakti.domain.models import Barber, Booking, Service
+from tirasvakti.domain.models import Barber, Booking, Owner, Service
 from tirasvakti.domain.time import TimeRange
 
 
@@ -19,6 +19,8 @@ class State:
     closed_days: set[date]
     blocks: list[tuple[int, TimeRange]]
     bookings: dict[UUID, tuple[Booking, bytes | None]] = field(default_factory=dict)
+    owners: list[Owner] = field(default_factory=list)
+    sessions: dict[bytes, tuple[int, datetime]] = field(default_factory=dict)
 
 
 class FakeBarbers:
@@ -96,6 +98,36 @@ class FakeBookings:
         self.uow.state.bookings[booking_id] = (replace(booking, status="cancelled"), token_hash)
 
 
+class FakeOwners:
+    def __init__(self, uow: FakeUnitOfWork) -> None:
+        self.uow = uow
+
+    def by_email(self, email: str) -> Owner | None:
+        return next((o for o in self.uow.state.owners if o.email == email), None)
+
+    def add(self, email: str, password_hash: str) -> int:
+        owner = Owner(id=len(self.uow.state.owners) + 1, email=email, password_hash=password_hash)
+        self.uow.state.owners.append(owner)
+        return owner.id
+
+
+class FakeSessions:
+    def __init__(self, uow: FakeUnitOfWork) -> None:
+        self.uow = uow
+
+    def add(self, owner_id: int, token_hash: bytes, expires_at: datetime) -> None:
+        self.uow.state.sessions[token_hash] = (owner_id, expires_at)
+
+    def owner_for(self, token_hash: bytes, now: datetime) -> Owner | None:
+        found = self.uow.state.sessions.get(token_hash)
+        if found is None or found[1] <= now:
+            return None
+        return next(o for o in self.uow.state.owners if o.id == found[0])
+
+    def delete(self, token_hash: bytes) -> None:
+        self.uow.state.sessions.pop(token_hash, None)
+
+
 class FakeUnitOfWork:
     def __init__(
         self,
@@ -112,6 +144,8 @@ class FakeUnitOfWork:
         self.services = FakeServices(self)
         self.schedule = FakeSchedule(self)
         self.bookings = FakeBookings(self)
+        self.owners = FakeOwners(self)
+        self.sessions = FakeSessions(self)
 
     def __enter__(self) -> Self:
         self.state = copy.deepcopy(self._committed)

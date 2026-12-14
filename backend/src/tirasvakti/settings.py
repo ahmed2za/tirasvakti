@@ -14,6 +14,7 @@ class Settings:
     database_url: str
     shop: ShopInfo
     trusted_proxies: frozenset[str]
+    cookie_secure: bool
 
 
 def _required(name: str) -> str:
@@ -37,4 +38,6 @@ def load_settings() -> Settings:
             phone=_required("SHOP_PHONE"),
         ),
         trusted_proxies=frozenset(p.strip() for p in proxies.split(",") if p.strip()),
+        # Only for local http runs; production always sends Secure cookies.
+        cookie_secure=os.environ.get("COOKIE_SECURE", "true").lower() != "false",
     )

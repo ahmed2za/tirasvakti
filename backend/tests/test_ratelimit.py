@@ -24,3 +24,12 @@ def test_idle_keys_are_forgotten() -> None:
     limiter.hit("0")
     limiter.hit("new")
     assert len(limiter._hits) < 10_001
+
+
+def test_full_checks_without_counting() -> None:
+    now = datetime(2026, 12, 14, tzinfo=UTC)
+    limiter = RateLimiter(limit=1, window=timedelta(hours=1), clock=lambda: now)
+    assert not limiter.full("a")
+    assert not limiter.full("a")
+    limiter.hit("a")
+    assert limiter.full("a")

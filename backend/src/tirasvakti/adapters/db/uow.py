@@ -11,12 +11,14 @@ from tirasvakti.adapters.db.tables import (
     barbers,
     bookings,
     closed_days,
+    owners,
     services,
+    sessions,
     working_hours,
 )
 from tirasvakti.domain.availability import WorkingHours
 from tirasvakti.domain.errors import DailyLimitReached, SlotUnavailable
-from tirasvakti.domain.models import Barber, Booking, Service
+from tirasvakti.domain.models import Barber, Booking, Owner, Service
 from tirasvakti.domain.time import TimeRange
 
 OVERLAP = "23P01"
@@ -158,6 +160,44 @@ class SqlBookings:
         )
 
 
+class SqlOwners:
+    def __init__(self, conn: Connection) -> None:
+        self._conn = conn
+
+    def by_email(self, email: str) -> Owner | None:
+        query = select(owners.c.id, owners.c.email, owners.c.password_hash).where(
+            owners.c.email == email
+        )
+        row = self._conn.execute(query).first()
+        return None if row is None else Owner(**row._mapping)
+
+    def add(self, email: str, password_hash: str) -> int:
+        query = insert(owners).values(email=email, password_hash=password_hash)
+        return int(self._conn.execute(query.returning(owners.c.id)).scalar_one())
+
+
+class SqlSessions:
+    def __init__(self, conn: Connection) -> None:
+        self._conn = conn
+
+    def add(self, owner_id: int, token_hash: bytes, expires_at: datetime) -> None:
+        self._conn.execute(
+            insert(sessions).values(owner_id=owner_id, token_hash=token_hash, expires_at=expires_at)
+        )
+
+    def owner_for(self, token_hash: bytes, now: datetime) -> Owner | None:
+        query = (
+            select(owners.c.id, owners.c.email, owners.c.password_hash)
+            .join(sessions, sessions.c.owner_id == owners.c.id)
+            .where(sessions.c.token_hash == token_hash, sessions.c.expires_at > now)
+        )
+        row = self._conn.execute(query).first()
+        return None if row is None else Owner(**row._mapping)
+
+    def delete(self, token_hash: bytes) -> None:
+        self._conn.execute(sessions.delete().where(sessions.c.token_hash == token_hash))
+
+
 class SqlUnitOfWork:
     """One connection and one transaction per `with`; nothing is kept unless commit() runs."""
 
@@ -165,6 +205,8 @@ class SqlUnitOfWork:
     services: SqlServices
     schedule: SqlSchedule
     bookings: SqlBookings
+    owners: SqlOwners
+    sessions: SqlSessions
 
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
@@ -180,6 +222,8 @@ class SqlUnitOfWork:
         self.services = SqlServices(self._conn)
         self.schedule = SqlSchedule(self._conn)
         self.bookings = SqlBookings(self._conn)
+        self.owners = SqlOwners(self._conn)
+        self.sessions = SqlSessions(self._conn)
         return self
 
     def __exit__(

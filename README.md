@@ -17,7 +17,13 @@ uv run alembic upgrade head
 uv run uvicorn tirasvakti.container:create_app_from_env --factory --host 127.0.0.1 --port 8000
 ```
 
-The app reads its settings from the environment (`DATABASE_URL`, `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_PHONE`, `TRUSTED_PROXIES`); `.env.example` lists them. `GET http://127.0.0.1:8000/api/health` returns `{"status": "ok"}` when the database answers and 503 when it does not.
+The owner's account can only be created from the command line; the password is asked twice and must be at least 12 characters:
+
+```sh
+uv run python -m tirasvakti.cli create-owner owner@example.com
+```
+
+The app reads its settings from the environment (`DATABASE_URL`, `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_PHONE`, `TRUSTED_PROXIES`, `COOKIE_SECURE`); `.env.example` lists them. `GET http://127.0.0.1:8000/api/health` returns `{"status": "ok"}` when the database answers and 503 when it does not.
 
 Checks: `uv run ruff check .`, `uv run mypy`, `uv run pytest`. Integration tests run against PostgreSQL when `TEST_DATABASE_URL` is set and are skipped otherwise.
 

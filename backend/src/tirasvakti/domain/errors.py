@@ -22,3 +22,15 @@ class DailyLimitReached(DomainError):
 
 class CancelWindowClosed(DomainError):
     code = "cancel_window_closed"
+
+
+class Unauthorized(DomainError):
+    code = "unauthorized"
+
+
+class InvalidCredentials(DomainError):
+    code = "invalid_credentials"
+
+
+class UnsupportedMediaType(DomainError):
+    code = "unsupported_media_type"

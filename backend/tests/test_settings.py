@@ -31,6 +31,9 @@ def test_load_settings_reads_shop_and_proxies(monkeypatch: pytest.MonkeyPatch) -
     assert settings.trusted_proxies == frozenset({"172.18.0.5", "10.0.0.1"})
     monkeypatch.delenv("TRUSTED_PROXIES")
     assert load_settings().trusted_proxies == frozenset()
+    assert load_settings().cookie_secure
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    assert not load_settings().cookie_secure
 
 
 def test_missing_shop_setting_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:

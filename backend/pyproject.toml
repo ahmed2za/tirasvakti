@@ -5,6 +5,7 @@ description = "Appointment booking for a barber shop"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.167.0",
     "psycopg[binary]>=3.3.10",
     "sqlalchemy>=2.1.10",
@@ -27,7 +28,7 @@ target-version = "py314"
 select = ["E", "F", "I", "B", "UP", "SIM", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S105", "S106"]
 
 [tool.mypy]
 strict = true

@@ -17,6 +17,15 @@ class RateLimiter:
         self._hits: defaultdict[str, deque[datetime]] = defaultdict(deque)
         self._lock = threading.Lock()
 
+    def full(self, key: str) -> bool:
+        """True when `key` is at the limit; does not count as a hit."""
+        now = self._clock()
+        with self._lock:
+            hits = self._hits.get(key)
+            return (
+                hits is not None and sum(1 for t in hits if t > now - self._window) >= self._limit
+            )
+
     def hit(self, key: str) -> bool:
         now = self._clock()
         with self._lock:
@@ -33,3 +42,11 @@ class RateLimiter:
     def _forget_idle(self, cutoff: datetime) -> None:
         for key in [k for k, v in self._hits.items() if not v or v[-1] <= cutoff]:
             del self._hits[key]
+
+
+def client_ip(peer: str | None, forwarded: str | None, trusted_proxies: frozenset[str]) -> str:
+    peer = peer or "unknown"
+    if peer in trusted_proxies and forwarded:
+        # The proxy appends the address it saw; earlier entries are written by the client.
+        return forwarded.split(",")[-1].strip()
+    return peer

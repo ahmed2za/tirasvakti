@@ -9,7 +9,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from tirasvakti.adapters.http.ratelimit import RateLimiter
+from tirasvakti.adapters.http.admin import admin_router
+from tirasvakti.adapters.http.ratelimit import RateLimiter, client_ip
 from tirasvakti.adapters.http.schemas import (
     AvailabilityOut,
     BarberOut,
@@ -22,6 +23,7 @@ from tirasvakti.adapters.http.schemas import (
     TokenIn,
 )
 from tirasvakti.domain.errors import DomainError
+from tirasvakti.services.auth import AuthService
 from tirasvakti.services.booking import BookingService
 from tirasvakti.settings import ShopInfo
 
@@ -31,6 +33,9 @@ STATUS = {
     "slot_unavailable": 409,
     "daily_limit": 409,
     "cancel_window_closed": 409,
+    "unauthorized": 401,
+    "invalid_credentials": 401,
+    "unsupported_media_type": 415,
 }
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
 
@@ -48,16 +53,15 @@ def create_app(
     shop: ShopInfo,
     limiter: RateLimiter,
     trusted_proxies: frozenset[str],
+    auth: AuthService,
+    login_limiter: RateLimiter,
+    cookie_secure: bool,
 ) -> FastAPI:
     app = FastAPI(title="tirasvakti", docs_url=None, redoc_url=None, openapi_url=None)
 
-    def client_ip(request: Request) -> str:
-        peer = request.client.host if request.client else "unknown"
-        forwarded = request.headers.get("x-forwarded-for")
-        if peer in trusted_proxies and forwarded:
-            # The proxy appends the address it saw; earlier entries are written by the client.
-            return forwarded.split(",")[-1].strip()
-        return peer
+    def ip_of(request: Request) -> str:
+        peer = request.client.host if request.client else None
+        return client_ip(peer, request.headers.get("x-forwarded-for"), trusted_proxies)
 
     @app.middleware("http")
     async def log_requests(
@@ -128,7 +132,7 @@ def create_app(
     def create_booking(
         body: BookingIn, request: Request, response: Response
     ) -> CreatedOut | JSONResponse:
-        if not limiter.hit(client_ip(request)):
+        if not limiter.hit(ip_of(request)):
             return error(429, "rate_limited", "too many bookings from this address, try later")
         # The token is shown once; keep it out of browser and proxy caches.
         response.headers["Cache-Control"] = "no-store"
@@ -143,4 +147,5 @@ def create_app(
     def cancel_booking(booking_id: UUID, body: TokenIn) -> BookingEnvelope:
         return BookingEnvelope(booking=BookingOut.of(service.cancel(booking_id, body.token)))
 
+    app.include_router(admin_router(auth, login_limiter, cookie_secure, ip_of))
     return app
