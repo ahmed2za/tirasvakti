@@ -189,3 +189,15 @@ def test_other_integrity_errors_are_not_hidden(seed: Seed, uow: SqlUnitOfWork) -
     unknown_service = replace(booking(seed, seed.barber_1, span(10)), service_id=999)
     with pytest.raises(IntegrityError), uow:
         uow.bookings.add(unknown_service, b"x")
+
+
+def test_database_errors_do_not_carry_personal_data(database_url: str, seed: Seed) -> None:
+    from tirasvakti.container import make_engine
+
+    engine = make_engine(database_url)
+    unknown_service = replace(booking(seed, seed.barber_1, span(10)), service_id=999)
+    with pytest.raises(IntegrityError) as caught, SqlUnitOfWork(engine) as uow:
+        uow.bookings.add(unknown_service, b"x")
+    assert "5551112233" not in str(caught.value)
+    assert "Ali Kaya" not in str(caught.value)
+    engine.dispose()

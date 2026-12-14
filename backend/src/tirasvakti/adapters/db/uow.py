@@ -171,7 +171,11 @@ class SqlUnitOfWork:
 
     def __enter__(self) -> Self:
         self._conn = self._engine.connect()
-        self._tx: RootTransaction = self._conn.begin()
+        try:
+            self._tx: RootTransaction = self._conn.begin()
+        except BaseException:
+            self._conn.close()
+            raise
         self.barbers = SqlBarbers(self._conn)
         self.services = SqlServices(self._conn)
         self.schedule = SqlSchedule(self._conn)
@@ -184,9 +188,11 @@ class SqlUnitOfWork:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
-        if self._tx.is_active:
-            self._tx.rollback()
-        self._conn.close()
+        try:
+            if self._tx.is_active:
+                self._tx.rollback()
+        finally:
+            self._conn.close()
 
     def commit(self) -> None:
         self._tx.commit()

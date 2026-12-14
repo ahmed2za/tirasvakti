@@ -1,5 +1,5 @@
 import hashlib
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -183,3 +183,9 @@ def test_cancel_twice_is_idempotent(service: BookingService, clock: Clock) -> No
     clock.now = local(11, 30)
     again = service.cancel(created.booking.id, created.cancel_token)
     assert again.status == "cancelled"
+
+
+def test_book_far_out_of_range_start_is_invalid(service: BookingService) -> None:
+    extreme = datetime(9999, 12, 31, 23, 59, tzinfo=timezone(timedelta(hours=-14)))
+    with pytest.raises(InvalidInput):
+        service.book(1, 1, extreme, "Ali Kaya", PHONE)

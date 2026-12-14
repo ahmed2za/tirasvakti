@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi import FastAPI
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from tirasvakti.adapters.db.uow import SqlUnitOfWork
@@ -18,11 +18,16 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+def make_engine(url: str) -> Engine:
+    # Without hide_parameters a failed INSERT would put names and phones in error logs.
+    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
+
+
 def create_app_from_env() -> FastAPI:
     """The only place that wires real adapters together. Used by uvicorn --factory."""
     configure_logging()
     settings = load_settings()
-    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    engine = make_engine(settings.database_url)
 
     def db_ok() -> bool:
         try:

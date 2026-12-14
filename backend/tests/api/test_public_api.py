@@ -173,3 +173,11 @@ def test_request_log_line_is_json_without_personal_data(
     assert data["status"] == 201
     assert isinstance(data["duration_ms"], float)
     assert "555" not in line and "Ali" not in line
+
+
+def test_created_booking_is_not_cached_and_barber_is_optional(client: TestClient) -> None:
+    body = booking_body()
+    del body["barber_id"]
+    created = client.post("/api/bookings", json=body)
+    assert created.status_code == 201
+    assert created.headers["cache-control"] == "no-store"

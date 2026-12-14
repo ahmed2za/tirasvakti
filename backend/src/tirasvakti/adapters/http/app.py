@@ -125,9 +125,13 @@ def create_app(
         return AvailabilityOut(date=date, starts=service.availability(service_id, date, barber_id))
 
     @app.post("/api/bookings", status_code=201, response_model=CreatedOut)
-    def create_booking(body: BookingIn, request: Request) -> CreatedOut | JSONResponse:
+    def create_booking(
+        body: BookingIn, request: Request, response: Response
+    ) -> CreatedOut | JSONResponse:
         if not limiter.hit(client_ip(request)):
             return error(429, "rate_limited", "too many bookings from this address, try later")
+        # The token is shown once; keep it out of browser and proxy caches.
+        response.headers["Cache-Control"] = "no-store"
         created = service.book(body.service_id, body.barber_id, body.start, body.name, body.phone)
         return CreatedOut(booking=BookingOut.of(created.booking), cancel_token=created.cancel_token)
 

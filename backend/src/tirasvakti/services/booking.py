@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
 
 from tirasvakti.domain.availability import free_starts
-from tirasvakti.domain.errors import CancelWindowClosed, NotFound, SlotUnavailable
+from tirasvakti.domain.errors import CancelWindowClosed, InvalidInput, NotFound, SlotUnavailable
 from tirasvakti.domain.models import Barber, Booking, Service
 from tirasvakti.domain.ports import UnitOfWork
 from tirasvakti.domain.rules import normalize_name, normalize_phone
@@ -64,7 +64,10 @@ class BookingService:
     ) -> Created:
         name, phone = normalize_name(name), normalize_phone(phone)
         require_aware(start, "start")
-        start = start.astimezone(UTC)
+        try:
+            start = start.astimezone(UTC)
+        except OverflowError as error:
+            raise InvalidInput("start is out of range") from error
         day = local_day(start)
         with self._uow() as uow:
             service, barbers = self._service_and_barbers(uow, service_id, barber_id)

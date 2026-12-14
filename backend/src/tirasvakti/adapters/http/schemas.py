@@ -10,7 +10,7 @@ class BookingIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     service_id: int
-    barber_id: int | None
+    barber_id: int | None = None
     start: AwareDatetime
     name: str = Field(max_length=200)
     phone: str = Field(max_length=40)

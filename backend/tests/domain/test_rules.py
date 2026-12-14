@@ -48,3 +48,14 @@ def test_error_codes() -> None:
     assert CancelWindowClosed.code == "cancel_window_closed"
     assert str(NotFound("booking not found")) == "booking not found"
     assert issubclass(NotFound, DomainError)
+
+
+@pytest.mark.parametrize("raw", ["Ali\x00Kaya", "Ali\u202eKaya", "Ali\u200bKaya", "Ali\x07"])
+def test_name_rejects_control_and_format_characters(raw: str) -> None:
+    with pytest.raises(InvalidInput):
+        normalize_name(raw)
+
+
+def test_phone_rejects_non_ascii_digits() -> None:
+    with pytest.raises(InvalidInput):
+        normalize_phone("5\u0663\u0662 111 22 33")
