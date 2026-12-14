@@ -1,0 +1,41 @@
+from datetime import UTC, datetime, timedelta
+
+from fastapi import FastAPI
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
+
+from tirasvakti.adapters.db.uow import SqlUnitOfWork
+from tirasvakti.adapters.http.app import create_app
+from tirasvakti.adapters.http.ratelimit import RateLimiter
+from tirasvakti.logging import configure_logging
+from tirasvakti.services.booking import BookingService
+from tirasvakti.settings import load_settings
+
+BOOKINGS_PER_IP_PER_HOUR = 10
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def create_app_from_env() -> FastAPI:
+    """The only place that wires real adapters together. Used by uvicorn --factory."""
+    configure_logging()
+    settings = load_settings()
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+
+    def db_ok() -> bool:
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            return False
+        return True
+
+    return create_app(
+        service=BookingService(lambda: SqlUnitOfWork(engine), now),
+        db_ok=db_ok,
+        shop=settings.shop,
+        limiter=RateLimiter(BOOKINGS_PER_IP_PER_HOUR, timedelta(hours=1), now),
+        trusted_proxies=settings.trusted_proxies,
+    )

@@ -1,14 +1,142 @@
-from fastapi import APIRouter, FastAPI
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from datetime import date
+from uuid import UUID
 
-router = APIRouter(prefix="/api")
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from tirasvakti.adapters.http.ratelimit import RateLimiter
+from tirasvakti.adapters.http.schemas import (
+    AvailabilityOut,
+    BarberOut,
+    BookingEnvelope,
+    BookingIn,
+    BookingOut,
+    CreatedOut,
+    ServiceOut,
+    ShopOut,
+    TokenIn,
+)
+from tirasvakti.domain.errors import DomainError
+from tirasvakti.services.booking import BookingService
+from tirasvakti.settings import ShopInfo
+
+STATUS = {
+    "not_found": 404,
+    "invalid_input": 422,
+    "slot_unavailable": 409,
+    "daily_limit": 409,
+    "cancel_window_closed": 409,
+}
+HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
+
+request_log = logging.getLogger("tirasvakti.request")
+error_log = logging.getLogger("tirasvakti.error")
 
 
-@router.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def error(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse({"error": code, "message": message}, status_code=status)
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="tirasvakti")
-    app.include_router(router)
+def create_app(
+    service: BookingService,
+    db_ok: Callable[[], bool],
+    shop: ShopInfo,
+    limiter: RateLimiter,
+    trusted_proxies: frozenset[str],
+) -> FastAPI:
+    app = FastAPI(title="tirasvakti", docs_url=None, redoc_url=None, openapi_url=None)
+
+    def client_ip(request: Request) -> str:
+        peer = request.client.host if request.client else "unknown"
+        forwarded = request.headers.get("x-forwarded-for")
+        if peer in trusted_proxies and forwarded:
+            # The proxy appends the address it saw; earlier entries are written by the client.
+            return forwarded.split(",")[-1].strip()
+        return peer
+
+    @app.middleware("http")
+    async def log_requests(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        started = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            request_log.info(
+                "request",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": status,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                },
+            )
+
+    @app.exception_handler(DomainError)
+    async def domain_error(_: Request, exc: DomainError) -> JSONResponse:
+        return error(STATUS.get(exc.code, 400), exc.code, str(exc))
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
+        parts = [
+            ".".join(str(p) for p in e["loc"][1:]) + ": " + str(e["msg"]) for e in exc.errors()
+        ]
+        return error(422, "invalid_input", "; ".join(parts))
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
+        return error(
+            exc.status_code, HTTP_CODES.get(exc.status_code, "http_error"), str(exc.detail)
+        )
+
+    @app.exception_handler(Exception)
+    async def crash(_: Request, exc: Exception) -> JSONResponse:
+        error_log.error("unhandled error", exc_info=exc)
+        return error(500, "internal_error", "something went wrong")
+
+    @app.get("/api/health")
+    def health() -> JSONResponse:
+        if db_ok():
+            return JSONResponse({"status": "ok"})
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+
+    @app.get("/api/shop")
+    def shop_info() -> ShopOut:
+        return ShopOut(name=shop.name, address=shop.address, phone=shop.phone)
+
+    @app.get("/api/services")
+    def list_services() -> list[ServiceOut]:
+        return [ServiceOut.of(s) for s in service.services()]
+
+    @app.get("/api/barbers")
+    def list_barbers() -> list[BarberOut]:
+        return [BarberOut.of(b) for b in service.barbers()]
+
+    @app.get("/api/availability")
+    def availability(service_id: int, date: date, barber_id: int | None = None) -> AvailabilityOut:
+        return AvailabilityOut(date=date, starts=service.availability(service_id, date, barber_id))
+
+    @app.post("/api/bookings", status_code=201, response_model=CreatedOut)
+    def create_booking(body: BookingIn, request: Request) -> CreatedOut | JSONResponse:
+        if not limiter.hit(client_ip(request)):
+            return error(429, "rate_limited", "too many bookings from this address, try later")
+        created = service.book(body.service_id, body.barber_id, body.start, body.name, body.phone)
+        return CreatedOut(booking=BookingOut.of(created.booking), cancel_token=created.cancel_token)
+
+    @app.post("/api/bookings/{booking_id}/view")
+    def view_booking(booking_id: UUID, body: TokenIn) -> BookingEnvelope:
+        return BookingEnvelope(booking=BookingOut.of(service.view(booking_id, body.token)))
+
+    @app.post("/api/bookings/{booking_id}/cancel")
+    def cancel_booking(booking_id: UUID, body: TokenIn) -> BookingEnvelope:
+        return BookingEnvelope(booking=BookingOut.of(service.cancel(booking_id, body.token)))
+
     return app

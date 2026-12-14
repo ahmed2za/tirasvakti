@@ -1,6 +1,6 @@
 import copy
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime
+from datetime import date, datetime, time
 from types import TracebackType
 from typing import Self
 from uuid import UUID
@@ -127,3 +127,20 @@ class FakeUnitOfWork:
 
     def commit(self) -> None:
         self._committed = copy.deepcopy(self.state)
+
+
+def two_barber_shop() -> FakeUnitOfWork:
+    """Ahmet and Mehmet work 09:00 to 18:00 every day; one active 30 minute haircut."""
+    nine_to_six = WorkingHours(opens_at=time(9), closes_at=time(18))
+    return FakeUnitOfWork(
+        barbers=[
+            Barber(id=1, name="Ahmet", is_active=True, position=0),
+            Barber(id=2, name="Mehmet", is_active=True, position=1),
+            Barber(id=3, name="Eski", is_active=False, position=2),
+        ],
+        services=[
+            Service(1, "Saç kesimi", "Haircut", 30, 250, is_active=True, position=0),
+            Service(2, "Eski", "Old", 30, 100, is_active=False, position=1),
+        ],
+        hours={(b, d): nine_to_six for b in (1, 2) for d in range(7)},
+    )

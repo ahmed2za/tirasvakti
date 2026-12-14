@@ -1,6 +1,6 @@
 import pytest
 
-from tirasvakti.settings import database_url
+from tirasvakti.settings import ShopInfo, database_url, load_settings
 
 
 def test_missing_database_url_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -12,3 +12,30 @@ def test_missing_database_url_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> N
 def test_database_url_comes_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@127.0.0.1/db")
     assert database_url() == "postgresql+psycopg://u:p@127.0.0.1/db"
+
+
+SHOP_ENV = {
+    "DATABASE_URL": "postgresql+psycopg://u:p@127.0.0.1/db",
+    "SHOP_NAME": "Usta Berber",
+    "SHOP_ADDRESS": "Erzincan",
+    "SHOP_PHONE": "+904460000000",
+}
+
+
+def test_load_settings_reads_shop_and_proxies(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key, value in SHOP_ENV.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("TRUSTED_PROXIES", " 172.18.0.5 ,10.0.0.1,")
+    settings = load_settings()
+    assert settings.shop == ShopInfo("Usta Berber", "Erzincan", "+904460000000")
+    assert settings.trusted_proxies == frozenset({"172.18.0.5", "10.0.0.1"})
+    monkeypatch.delenv("TRUSTED_PROXIES")
+    assert load_settings().trusted_proxies == frozenset()
+
+
+def test_missing_shop_setting_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key, value in SHOP_ENV.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("SHOP_NAME")
+    with pytest.raises(RuntimeError, match="SHOP_NAME"):
+        load_settings()
