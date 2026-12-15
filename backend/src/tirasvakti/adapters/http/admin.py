@@ -174,7 +174,7 @@ def admin_router(
     cookie_secure: bool,
     ip_of: Callable[[Request], str],
 ) -> APIRouter:
-    router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_json)])
+    router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_json), Depends(no_store)])
 
     def current_owner(tv_session: Annotated[str | None, Cookie()] = None) -> Owner:
         if not tv_session:
@@ -184,7 +184,8 @@ def admin_router(
     @router.post("/login", status_code=204, response_model=None)
     def login(body: LoginIn, request: Request, response: Response) -> Response | None:
         ip = ip_of(request)
-        if login_limiter.full(ip):
+        # Count before verifying, so parallel guesses cannot all slip past the limit.
+        if not login_limiter.hit(ip):
             return JSONResponse(
                 {"error": "rate_limited", "message": "too many failed sign-ins, try later"},
                 status_code=429,
@@ -192,8 +193,8 @@ def admin_router(
         try:
             token = auth.login(body.email, body.password)
         except InvalidCredentials:
-            login_limiter.hit(ip)
             raise
+        login_limiter.undo(ip)
         response.set_cookie(
             COOKIE,
             token,
@@ -217,7 +218,7 @@ def admin_router(
     def me(owner: Annotated[Owner, Depends(current_owner)]) -> MeOut:
         return MeOut(email=owner.email)
 
-    owner_only = APIRouter(dependencies=[Depends(current_owner), Depends(no_store)])
+    owner_only = APIRouter(dependencies=[Depends(current_owner)])
 
     @owner_only.get("/bookings")
     def day_bookings(date: date) -> list[AdminBookingOut]:
@@ -277,8 +278,8 @@ def admin_router(
 
     @owner_only.post("/closed-days", status_code=201)
     def add_closed_day(body: ClosedDayIO) -> ClosedDayIO:
-        admin.add_closed_day(body.day, body.note)
-        return body
+        saved = admin.add_closed_day(body.day, body.note)
+        return ClosedDayIO(day=saved.day, note=saved.note)
 
     @owner_only.delete("/closed-days/{day}", status_code=204)
     def remove_closed_day(day: date) -> None:

@@ -87,3 +87,12 @@ def test_logout_ends_the_session(auth: AuthService) -> None:
         auth.owner(token)
     with pytest.raises(Unauthorized):
         auth.owner("made-up")
+
+
+def test_login_clears_expired_sessions(
+    uow: FakeUnitOfWork, auth: AuthService, clock: Clock
+) -> None:
+    auth.login("owner@example.com", PASSWORD)
+    clock.now = NOW + timedelta(days=8)
+    auth.login("owner@example.com", PASSWORD)
+    assert len(uow.state.sessions) == 1

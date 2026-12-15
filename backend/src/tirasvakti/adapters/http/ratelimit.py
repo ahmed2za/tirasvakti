@@ -39,6 +39,13 @@ class RateLimiter:
                 self._forget_idle(now - self._window)
             return True
 
+    def undo(self, key: str) -> None:
+        """Give back the latest hit, for attempts that turned out fine."""
+        with self._lock:
+            hits = self._hits.get(key)
+            if hits:
+                hits.pop()
+
     def _forget_idle(self, cutoff: datetime) -> None:
         for key in [k for k, v in self._hits.items() if not v or v[-1] <= cutoff]:
             del self._hits[key]

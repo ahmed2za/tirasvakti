@@ -1,4 +1,5 @@
 import hashlib
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from uuid import uuid4
 
@@ -189,3 +190,27 @@ def test_book_far_out_of_range_start_is_invalid(service: BookingService) -> None
     extreme = datetime(9999, 12, 31, 23, 59, tzinfo=timezone(timedelta(hours=-14)))
     with pytest.raises(InvalidInput):
         service.book(1, 1, extreme, "Ali Kaya", PHONE)
+
+
+def test_owner_change_between_check_and_insert_wins(uow: FakeUnitOfWork, clock: Clock) -> None:
+    from tirasvakti.services.admin import AdminService
+
+    admin = AdminService(lambda: uow, clock)
+    changes: Iterator[Callable[[], object]] = iter(
+        [
+            lambda: admin.update_barber(1, is_active=False),
+            lambda: admin.add_closed_day(DAY, None),
+        ]
+    )
+
+    def token_after_owner_change() -> str:
+        next(changes)()
+        return "token"
+
+    racing = BookingService(lambda: uow, clock, new_token=token_after_owner_change)
+    with pytest.raises(SlotUnavailable):
+        racing.book(1, 1, local(10), "Ali Kaya", PHONE)
+    with pytest.raises(SlotUnavailable):
+        racing.book(1, None, local(10), "Ali Kaya", PHONE)
+    with uow:
+        assert uow.bookings.on_day(DAY) == []

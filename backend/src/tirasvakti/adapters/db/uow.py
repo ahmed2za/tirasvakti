@@ -56,6 +56,10 @@ class SqlBarbers:
     def __init__(self, conn: Connection) -> None:
         self._conn = conn
 
+    def lock(self, barber_id: int) -> None:
+        # Held until commit or rollback; bookings and owner changes for one barber queue up here.
+        self._conn.execute(select(func.pg_advisory_xact_lock(barber_id)))
+
     def active(self) -> list[Barber]:
         query = (
             select(barbers).where(barbers.c.is_active).order_by(barbers.c.position, barbers.c.id)
@@ -319,6 +323,9 @@ class SqlSessions:
 
     def delete(self, token_hash: bytes) -> None:
         self._conn.execute(sessions.delete().where(sessions.c.token_hash == token_hash))
+
+    def delete_expired(self, now: datetime) -> None:
+        self._conn.execute(sessions.delete().where(sessions.c.expires_at <= now))
 
 
 class SqlUnitOfWork:

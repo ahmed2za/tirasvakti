@@ -12,6 +12,9 @@ from tirasvakti.domain.rules import normalize_name, normalize_phone
 from tirasvakti.domain.time import SHOP_TZ, TimeRange, local_day, require_aware
 
 NOTE_MAX = 80
+# Owner bookings: fix yesterday's entries, plan up to a year ahead.
+OWNER_PAST = timedelta(days=1)
+OWNER_AHEAD = timedelta(days=365)
 BLOCK_MAX_MIN = 720
 LABEL_MAX = 60
 
@@ -37,6 +40,12 @@ def _outside(booking: Booking, week: dict[int, WorkingHours]) -> bool:
     opens = datetime.combine(booking.local_day, hours.opens_at, tzinfo=SHOP_TZ)
     closes = datetime.combine(booking.local_day, hours.closes_at, tzinfo=SHOP_TZ)
     return booking.span.start < opens or booking.span.end > closes
+
+
+def _lock_all(uow: UnitOfWork) -> None:
+    # Same order everywhere, so two owner requests cannot deadlock.
+    for barber in sorted(uow.barbers.all(), key=lambda b: b.id):
+        uow.barbers.lock(barber.id)
 
 
 def _note(raw: str | None) -> str | None:
@@ -82,6 +91,7 @@ class AdminService:
             if barber is None:
                 raise NotFound("barber not found")
             if barber.is_active and is_active is False:
+                uow.barbers.lock(barber_id)
                 self._refuse_if_any(uow.bookings.future_active(self._clock(), barber_id=barber_id))
             barber = replace(
                 barber,
@@ -116,6 +126,7 @@ class AdminService:
             if service is None:
                 raise NotFound("service not found")
             if service.is_active and is_active is False:
+                _lock_all(uow)
                 found = uow.bookings.future_active(self._clock(), service_id=service_id)
                 self._refuse_if_any(found)
             # Existing bookings keep their own length, so a new duration only affects new ones.
@@ -148,6 +159,7 @@ class AdminService:
         with self._uow() as uow:
             if uow.barbers.get(barber_id) is None:
                 raise NotFound("barber not found")
+            uow.barbers.lock(barber_id)
             future = uow.bookings.future_active(self._clock(), barber_id=barber_id)
             # Owner-made bookings may sit outside hours on purpose, so only web bookings count.
             self._refuse_if_any([b for b in future if b.source == "web" and _outside(b, week)])
@@ -158,12 +170,14 @@ class AdminService:
         with self._uow() as uow:
             return uow.schedule.closed_days()
 
-    def add_closed_day(self, day: date, note: str | None) -> None:
+    def add_closed_day(self, day: date, note: str | None) -> ClosedDay:
         note = _note(note)
         with self._uow() as uow:
+            _lock_all(uow)
             self._refuse_if_any(uow.bookings.future_active(self._clock(), day=day))
             uow.schedule.add_closed_day(day, note)
             uow.commit()
+        return ClosedDay(day=day, note=note)
 
     def remove_closed_day(self, day: date) -> None:
         with self._uow() as uow:
@@ -194,9 +208,18 @@ class AdminService:
             start = start.astimezone(UTC)
         except OverflowError as error:
             raise InvalidInput("start is out of range") from error
+        now = self._clock()
+        if not now - OWNER_PAST <= start <= now + OWNER_AHEAD:
+            raise InvalidInput("start must be between yesterday and one year ahead")
         wall = start.astimezone(SHOP_TZ)
         if wall.minute % 15 or wall.second or wall.microsecond:
             raise InvalidInput("start must be on a 15 minute step")
+        if kind == "customer" and (note is not None or minutes is not None):
+            raise InvalidInput(
+                "a customer booking takes its length from the service, without a note"
+            )
+        if kind == "block" and not (service_id is None and name is None and phone is None):
+            raise InvalidInput("a block has no service, name or phone")
         if kind == "customer":
             if name is None or phone is None:
                 raise InvalidInput("a customer booking needs a name and a phone")

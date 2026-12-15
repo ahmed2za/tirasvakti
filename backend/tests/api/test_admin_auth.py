@@ -84,3 +84,23 @@ def test_insecure_cookie_only_when_configured(make_client: MakeClient) -> None:
         "/api/admin/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
     )
     assert "secure" not in response.headers["set-cookie"].lower()
+
+
+def test_parallel_failures_cannot_pass_the_limit(make_client: MakeClient) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    client = make_client()
+    body = {"email": ADMIN_EMAIL, "password": "guess guess"}
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        codes = list(
+            pool.map(lambda _: client.post("/api/admin/login", json=body).status_code, range(12))
+        )
+    assert codes.count(401) == 5
+    assert codes.count(429) == 7
+
+
+def test_auth_answers_are_not_cached(client: TestClient) -> None:
+    response = client.post(
+        "/api/admin/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
+    )
+    assert response.headers["cache-control"] == "no-store"

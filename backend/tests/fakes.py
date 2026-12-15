@@ -26,6 +26,9 @@ class FakeBarbers:
     def __init__(self, uow: FakeUnitOfWork) -> None:
         self.uow = uow
 
+    def lock(self, barber_id: int) -> None:
+        pass  # one thread, nothing to serialize
+
     def active(self) -> list[Barber]:
         found = [b for b in self.uow.state.barbers if b.is_active]
         return sorted(found, key=lambda b: (b.position, b.id))
@@ -213,6 +216,10 @@ class FakeSessions:
 
     def delete(self, token_hash: bytes) -> None:
         self.uow.state.sessions.pop(token_hash, None)
+
+    def delete_expired(self, now: datetime) -> None:
+        for key in [k for k, (_, exp) in self.uow.state.sessions.items() if exp <= now]:
+            del self.uow.state.sessions[key]
 
 
 class FakeUnitOfWork:

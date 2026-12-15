@@ -89,12 +89,25 @@ class BookingService:
             )
             try:
                 with self._uow() as uow:
+                    uow.barbers.lock(barber.id)
+                    # The owner may have changed the barber, service, hours or closed days since
+                    # the check above; look again while holding the barber's lock.
+                    if not self._still_free(uow, barber.id, service.id, start, day):
+                        continue
                     uow.bookings.add(booking, hash_token(token))
                     uow.commit()
             except SlotUnavailable:
                 continue  # someone else took this barber in the meantime
             return Created(booking=booking, cancel_token=token)
         raise SlotUnavailable("this time is no longer free")
+
+    def _still_free(
+        self, uow: UnitOfWork, barber_id: int, service_id: int, start: datetime, day: date
+    ) -> bool:
+        barber, service = uow.barbers.get(barber_id), uow.services.get(service_id)
+        if barber is None or not barber.is_active or service is None or not service.is_active:
+            return False
+        return start in self._free(uow, barber, service, day)
 
     def view(self, booking_id: UUID, token: str) -> Booking:
         with self._uow() as uow:

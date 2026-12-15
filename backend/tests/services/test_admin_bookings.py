@@ -109,3 +109,35 @@ def test_out_of_range_start_is_invalid(admin: AdminService) -> None:
     extreme = datetime(9999, 12, 31, 23, 45, tzinfo=timezone(timedelta(hours=-14)))
     with pytest.raises(InvalidInput):
         admin.add_booking(1, extreme, "block", minutes=15)
+
+
+def test_owner_booking_date_bounds(admin: AdminService) -> None:
+    for start in (
+        datetime(9999, 12, 31, 23, 45, tzinfo=UTC),
+        NOW - timedelta(days=2),
+        NOW + timedelta(days=400),
+    ):
+        with pytest.raises(InvalidInput):
+            admin.add_booking(
+                1, start.replace(minute=0, second=0, microsecond=0), "block", minutes=720
+            )
+    admin.add_booking(1, local(7), "block", minutes=15)
+
+
+def test_fields_must_match_the_kind(admin: AdminService) -> None:
+    with pytest.raises(InvalidInput):
+        admin.add_booking(1, local(10), "block", minutes=15, name="Ali Kaya")
+    with pytest.raises(InvalidInput):
+        admin.add_booking(1, local(10), "block", minutes=15, service_id=1)
+    with pytest.raises(InvalidInput):
+        admin.add_booking(
+            1, local(10), "customer", service_id=1, name="Ali Kaya", phone="05551112233", note="x"
+        )
+    with pytest.raises(InvalidInput):
+        admin.add_booking(
+            1, local(10), "customer", service_id=1, name="Ali Kaya", phone="05551112233", minutes=15
+        )
+
+
+def test_closed_day_returns_what_was_stored(admin: AdminService) -> None:
+    assert admin.add_closed_day(date(2026, 12, 31), "  Yıl   başı ").note == "Yıl başı"

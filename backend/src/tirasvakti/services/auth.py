@@ -64,6 +64,7 @@ class AuthService:
             assert owner is not None  # noqa: S101 (the dummy hash never verifies)
             token = self._new_token()
             expires = self._clock() + timedelta(days=SESSION_DAYS)
+            uow.sessions.delete_expired(self._clock())
             uow.sessions.add(owner.id, _hash(token), expires)
             uow.commit()
         return token
