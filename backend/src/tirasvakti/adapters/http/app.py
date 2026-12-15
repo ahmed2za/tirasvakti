@@ -17,12 +17,15 @@ from tirasvakti.adapters.http.schemas import (
     BookingEnvelope,
     BookingIn,
     BookingOut,
+    ConflictItem,
+    ConflictOut,
     CreatedOut,
     ServiceOut,
     ShopOut,
     TokenIn,
 )
-from tirasvakti.domain.errors import DomainError
+from tirasvakti.domain.errors import ConflictingBookings, DomainError
+from tirasvakti.services.admin import AdminService
 from tirasvakti.services.auth import AuthService
 from tirasvakti.services.booking import BookingService
 from tirasvakti.settings import ShopInfo
@@ -36,6 +39,7 @@ STATUS = {
     "unauthorized": 401,
     "invalid_credentials": 401,
     "unsupported_media_type": 415,
+    "conflicting_bookings": 409,
 }
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
 
@@ -54,6 +58,7 @@ def create_app(
     limiter: RateLimiter,
     trusted_proxies: frozenset[str],
     auth: AuthService,
+    admin: AdminService,
     login_limiter: RateLimiter,
     cookie_secure: bool,
 ) -> FastAPI:
@@ -86,7 +91,18 @@ def create_app(
 
     @app.exception_handler(DomainError)
     async def domain_error(_: Request, exc: DomainError) -> JSONResponse:
-        return error(STATUS.get(exc.code, 400), exc.code, str(exc))
+        response = error(STATUS.get(exc.code, 400), exc.code, str(exc))
+        if isinstance(exc, ConflictingBookings):
+            body = ConflictOut(
+                error=exc.code,
+                message=str(exc),
+                bookings=[
+                    ConflictItem(id=b.id, barber_id=b.barber_id, start=b.span.start, end=b.span.end)
+                    for b in exc.bookings
+                ],
+            )
+            response = JSONResponse(body.model_dump(mode="json"), status_code=409)
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -147,5 +163,5 @@ def create_app(
     def cancel_booking(booking_id: UUID, body: TokenIn) -> BookingEnvelope:
         return BookingEnvelope(booking=BookingOut.of(service.cancel(booking_id, body.token)))
 
-    app.include_router(admin_router(auth, login_limiter, cookie_secure, ip_of))
+    app.include_router(admin_router(auth, admin, login_limiter, cookie_secure, ip_of))
     return app

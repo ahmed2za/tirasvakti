@@ -9,6 +9,7 @@ from tests.fakes import FakeUnitOfWork, two_barber_shop
 from tirasvakti.adapters.http.app import create_app
 from tirasvakti.adapters.http.ratelimit import RateLimiter
 from tirasvakti.domain.time import SHOP_TZ
+from tirasvakti.services.admin import AdminService
 from tirasvakti.services.auth import AuthService
 from tirasvakti.services.booking import BookingService
 from tirasvakti.settings import ShopInfo
@@ -46,6 +47,7 @@ def make_client(uow: FakeUnitOfWork) -> MakeClient:
             limiter=RateLimiter(limit=10, window=timedelta(hours=1), clock=lambda: NOW),
             trusted_proxies=trusted_proxies,
             auth=auth,
+            admin=AdminService(lambda: uow, lambda: NOW),
             login_limiter=RateLimiter(limit=5, window=timedelta(minutes=15), clock=lambda: NOW),
             cookie_secure=cookie_secure,
         )

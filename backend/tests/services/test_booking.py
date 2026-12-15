@@ -71,7 +71,7 @@ def test_availability_unknown_or_inactive_gives_not_found(service: BookingServic
 
 
 def test_availability_respects_closed_day(uow: FakeUnitOfWork, service: BookingService) -> None:
-    uow.state.closed_days.add(DAY)
+    uow.state.closed_days[DAY] = None
     assert service.availability(1, DAY, None) == []
 
 

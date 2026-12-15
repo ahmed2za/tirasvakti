@@ -3,8 +3,9 @@ from types import TracebackType
 from typing import Any, Self
 from uuid import UUID
 
-from sqlalchemy import Connection, Engine, RootTransaction, func, insert, select, update
+from sqlalchemy import Connection, Engine, RootTransaction, Row, func, insert, select, update
 from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 
 from tirasvakti.adapters.db.tables import (
@@ -18,7 +19,7 @@ from tirasvakti.adapters.db.tables import (
 )
 from tirasvakti.domain.availability import WorkingHours
 from tirasvakti.domain.errors import DailyLimitReached, SlotUnavailable
-from tirasvakti.domain.models import Barber, Booking, Owner, Service
+from tirasvakti.domain.models import Barber, Booking, ClosedDay, Owner, Service
 from tirasvakti.domain.time import TimeRange
 
 OVERLAP = "23P01"
@@ -35,6 +36,20 @@ def _span(value: Range[datetime]) -> TimeRange:
     return TimeRange(start=value.lower.astimezone(UTC), end=value.upper.astimezone(UTC))
 
 
+def _booking(row: Row[Any]) -> Booking:
+    return Booking(
+        id=row.id,
+        barber_id=row.barber_id,
+        service_id=row.service_id,
+        customer_name=row.customer_name,
+        customer_phone=row.customer_phone,
+        span=_span(row.during),
+        local_day=row.local_day,
+        status=row.status,
+        source=row.source,
+    )
+
+
 class SqlBarbers:
     def __init__(self, conn: Connection) -> None:
         self._conn = conn
@@ -48,6 +63,19 @@ class SqlBarbers:
     def get(self, barber_id: int) -> Barber | None:
         row = self._conn.execute(select(barbers).where(barbers.c.id == barber_id)).first()
         return None if row is None else Barber(**row._mapping)
+
+    def all(self) -> list[Barber]:
+        query = select(barbers).order_by(barbers.c.position, barbers.c.id)
+        return [Barber(**row._mapping) for row in self._conn.execute(query)]
+
+    def add(self, name: str) -> Barber:
+        position = select(func.count()).select_from(barbers).scalar_subquery()
+        query = insert(barbers).values(name=name, position=position).returning(*barbers.c)
+        return Barber(**self._conn.execute(query).one()._mapping)
+
+    def update(self, barber: Barber) -> None:
+        values = {"name": barber.name, "is_active": barber.is_active, "position": barber.position}
+        self._conn.execute(update(barbers).where(barbers.c.id == barber.id).values(**values))
 
 
 class SqlServices:
@@ -66,6 +94,36 @@ class SqlServices:
         row = self._conn.execute(select(services).where(services.c.id == service_id)).first()
         return None if row is None else Service(**row._mapping)
 
+    def all(self) -> list[Service]:
+        query = select(services).order_by(services.c.position, services.c.id)
+        return [Service(**row._mapping) for row in self._conn.execute(query)]
+
+    def add(self, name_tr: str, name_en: str, duration_min: int, price_try: int) -> Service:
+        position = select(func.count()).select_from(services).scalar_subquery()
+        query = (
+            insert(services)
+            .values(
+                name_tr=name_tr,
+                name_en=name_en,
+                duration_min=duration_min,
+                price_try=price_try,
+                position=position,
+            )
+            .returning(*services.c)
+        )
+        return Service(**self._conn.execute(query).one()._mapping)
+
+    def update(self, service: Service) -> None:
+        values = {
+            "name_tr": service.name_tr,
+            "name_en": service.name_en,
+            "duration_min": service.duration_min,
+            "price_try": service.price_try,
+            "is_active": service.is_active,
+            "position": service.position,
+        }
+        self._conn.execute(update(services).where(services.c.id == service.id).values(**values))
+
 
 class SqlSchedule:
     def __init__(self, conn: Connection) -> None:
@@ -82,6 +140,39 @@ class SqlSchedule:
     def is_closed(self, day: date) -> bool:
         query = select(func.count()).select_from(closed_days).where(closed_days.c.day == day)
         return bool(self._conn.execute(query).scalar_one())
+
+    def week(self, barber_id: int) -> dict[int, WorkingHours]:
+        query = select(working_hours).where(working_hours.c.barber_id == barber_id)
+        return {
+            row.weekday: WorkingHours(opens_at=row.opens_at, closes_at=row.closes_at)
+            for row in self._conn.execute(query)
+        }
+
+    def set_week(self, barber_id: int, week: dict[int, WorkingHours]) -> None:
+        self._conn.execute(working_hours.delete().where(working_hours.c.barber_id == barber_id))
+        if week:
+            rows = [
+                {
+                    "barber_id": barber_id,
+                    "weekday": d,
+                    "opens_at": h.opens_at,
+                    "closes_at": h.closes_at,
+                }
+                for d, h in week.items()
+            ]
+            self._conn.execute(insert(working_hours), rows)
+
+    def closed_days(self) -> list[ClosedDay]:
+        query = select(closed_days.c.day, closed_days.c.note).order_by(closed_days.c.day)
+        return [ClosedDay(day=row.day, note=row.note) for row in self._conn.execute(query)]
+
+    def add_closed_day(self, day: date, note: str | None) -> None:
+        query = pg_insert(closed_days).values(day=day, note=note)
+        self._conn.execute(query.on_conflict_do_update(index_elements=["day"], set_={"note": note}))
+
+    def remove_closed_day(self, day: date) -> bool:
+        result = self._conn.execute(closed_days.delete().where(closed_days.c.day == day))
+        return result.rowcount > 0
 
 
 class SqlBookings:
@@ -108,6 +199,26 @@ class SqlBookings:
             bookings.c.local_day == day,
         )
         return int(self._conn.execute(query).scalar_one())
+
+    def future_active(
+        self,
+        now: datetime,
+        barber_id: int | None = None,
+        service_id: int | None = None,
+        day: date | None = None,
+    ) -> list[Booking]:
+        query = select(bookings).where(
+            bookings.c.kind == "customer",
+            bookings.c.status == "active",
+            func.upper(bookings.c.during) > now,
+        )
+        if barber_id is not None:
+            query = query.where(bookings.c.barber_id == barber_id)
+        if service_id is not None:
+            query = query.where(bookings.c.service_id == service_id)
+        if day is not None:
+            query = query.where(bookings.c.local_day == day)
+        return [_booking(row) for row in self._conn.execute(query.order_by(bookings.c.during))]
 
     def add(self, booking: Booking, token_hash: bytes) -> None:
         row: dict[str, Any] = {
@@ -139,18 +250,7 @@ class SqlBookings:
         ).first()
         if row is None:
             return None
-        booking = Booking(
-            id=row.id,
-            barber_id=row.barber_id,
-            service_id=row.service_id,
-            customer_name=row.customer_name,
-            customer_phone=row.customer_phone,
-            span=_span(row.during),
-            local_day=row.local_day,
-            status=row.status,
-            source=row.source,
-        )
-        return booking, row.cancel_token_hash
+        return _booking(row), row.cancel_token_hash
 
     def cancel(self, booking_id: UUID, at: datetime) -> None:
         self._conn.execute(

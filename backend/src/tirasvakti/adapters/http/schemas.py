@@ -88,3 +88,16 @@ class BookingEnvelope(BaseModel):
 
 class CreatedOut(BookingEnvelope):
     cancel_token: str
+
+
+class ConflictItem(BaseModel):
+    id: UUID
+    barber_id: int
+    start: datetime
+    end: datetime
+
+
+class ConflictOut(BaseModel):
+    error: str
+    message: str
+    bookings: list[ConflictItem]

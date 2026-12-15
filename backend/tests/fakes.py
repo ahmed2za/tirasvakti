@@ -7,7 +7,7 @@ from uuid import UUID
 
 from tirasvakti.domain.availability import WorkingHours
 from tirasvakti.domain.errors import DailyLimitReached, SlotUnavailable
-from tirasvakti.domain.models import Barber, Booking, Owner, Service
+from tirasvakti.domain.models import Barber, Booking, ClosedDay, Owner, Service
 from tirasvakti.domain.time import TimeRange
 
 
@@ -16,7 +16,7 @@ class State:
     barbers: list[Barber]
     services: list[Service]
     hours: dict[tuple[int, int], WorkingHours]
-    closed_days: set[date]
+    closed_days: dict[date, str | None]
     blocks: list[tuple[int, TimeRange]]
     bookings: dict[UUID, tuple[Booking, bytes | None]] = field(default_factory=dict)
     owners: list[Owner] = field(default_factory=list)
@@ -34,6 +34,19 @@ class FakeBarbers:
     def get(self, barber_id: int) -> Barber | None:
         return next((b for b in self.uow.state.barbers if b.id == barber_id), None)
 
+    def all(self) -> list[Barber]:
+        return sorted(self.uow.state.barbers, key=lambda b: (b.position, b.id))
+
+    def add(self, name: str) -> Barber:
+        found = self.uow.state.barbers
+        barber = Barber(max((b.id for b in found), default=0) + 1, name, True, len(found))
+        found.append(barber)
+        return barber
+
+    def update(self, barber: Barber) -> None:
+        found = self.uow.state.barbers
+        found[:] = [barber if b.id == barber.id else b for b in found]
+
 
 class FakeServices:
     def __init__(self, uow: FakeUnitOfWork) -> None:
@@ -46,6 +59,20 @@ class FakeServices:
     def get(self, service_id: int) -> Service | None:
         return next((s for s in self.uow.state.services if s.id == service_id), None)
 
+    def all(self) -> list[Service]:
+        return sorted(self.uow.state.services, key=lambda s: (s.position, s.id))
+
+    def add(self, name_tr: str, name_en: str, duration_min: int, price_try: int) -> Service:
+        found = self.uow.state.services
+        new_id = max((s.id for s in found), default=0) + 1
+        service = Service(new_id, name_tr, name_en, duration_min, price_try, True, len(found))
+        found.append(service)
+        return service
+
+    def update(self, service: Service) -> None:
+        found = self.uow.state.services
+        found[:] = [service if s.id == service.id else s for s in found]
+
 
 class FakeSchedule:
     def __init__(self, uow: FakeUnitOfWork) -> None:
@@ -56,6 +83,27 @@ class FakeSchedule:
 
     def is_closed(self, day: date) -> bool:
         return day in self.uow.state.closed_days
+
+    def week(self, barber_id: int) -> dict[int, WorkingHours]:
+        return {d: h for (b, d), h in self.uow.state.hours.items() if b == barber_id}
+
+    def set_week(self, barber_id: int, week: dict[int, WorkingHours]) -> None:
+        hours = self.uow.state.hours
+        for key in [k for k in hours if k[0] == barber_id]:
+            del hours[key]
+        hours.update({(barber_id, d): h for d, h in week.items()})
+
+    def closed_days(self) -> list[ClosedDay]:
+        return [ClosedDay(d, n) for d, n in sorted(self.uow.state.closed_days.items())]
+
+    def add_closed_day(self, day: date, note: str | None) -> None:
+        self.uow.state.closed_days[day] = note
+
+    def remove_closed_day(self, day: date) -> bool:
+        if day not in self.uow.state.closed_days:
+            return False
+        del self.uow.state.closed_days[day]
+        return True
 
 
 class FakeBookings:
@@ -74,6 +122,23 @@ class FakeBookings:
 
     def count_active(self, barber_id: int, day: date) -> int:
         return sum(1 for b in self._active() if b.barber_id == barber_id and b.local_day == day)
+
+    def future_active(
+        self,
+        now: datetime,
+        barber_id: int | None = None,
+        service_id: int | None = None,
+        day: date | None = None,
+    ) -> list[Booking]:
+        found = [
+            b
+            for b in self._active()
+            if b.span.end > now
+            and barber_id in (None, b.barber_id)
+            and service_id in (None, b.service_id)
+            and day in (None, b.local_day)
+        ]
+        return sorted(found, key=lambda b: b.span.start)
 
     def add(self, booking: Booking, token_hash: bytes) -> None:
         if booking.barber_id in self.uow.fail_next_add_for:
@@ -137,7 +202,8 @@ class FakeUnitOfWork:
         closed_days: set[date] | None = None,
         blocks: list[tuple[int, TimeRange]] | None = None,
     ) -> None:
-        self._committed = State(barbers, services, hours, closed_days or set(), blocks or [])
+        closed = dict.fromkeys(closed_days or set())
+        self._committed = State(barbers, services, hours, closed, blocks or [])
         self.state = self._committed
         self.fail_next_add_for: set[int] = set()
         self.barbers = FakeBarbers(self)

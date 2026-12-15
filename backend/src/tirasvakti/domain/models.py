@@ -47,3 +47,9 @@ class Owner:
     id: int
     email: str
     password_hash: str
+
+
+@dataclass(frozen=True)
+class ClosedDay:
+    day: date
+    note: str | None

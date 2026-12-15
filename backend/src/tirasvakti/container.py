@@ -8,6 +8,7 @@ from tirasvakti.adapters.db.uow import SqlUnitOfWork
 from tirasvakti.adapters.http.app import create_app
 from tirasvakti.adapters.http.ratelimit import RateLimiter
 from tirasvakti.logging import configure_logging
+from tirasvakti.services.admin import AdminService
 from tirasvakti.services.auth import AuthService
 from tirasvakti.services.booking import BookingService
 from tirasvakti.settings import load_settings
@@ -46,6 +47,7 @@ def create_app_from_env() -> FastAPI:
         limiter=RateLimiter(BOOKINGS_PER_IP_PER_HOUR, timedelta(hours=1), now),
         trusted_proxies=settings.trusted_proxies,
         auth=AuthService(lambda: SqlUnitOfWork(engine), now),
+        admin=AdminService(lambda: SqlUnitOfWork(engine), now),
         login_limiter=RateLimiter(FAILED_LOGINS_PER_IP, timedelta(minutes=15), now),
         cookie_secure=settings.cookie_secure,
     )

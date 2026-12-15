@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from datetime import date, time
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
@@ -6,8 +7,15 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from tirasvakti.adapters.http.ratelimit import RateLimiter
-from tirasvakti.domain.errors import InvalidCredentials, Unauthorized, UnsupportedMediaType
-from tirasvakti.domain.models import Owner
+from tirasvakti.domain.availability import WorkingHours
+from tirasvakti.domain.errors import (
+    InvalidCredentials,
+    InvalidInput,
+    Unauthorized,
+    UnsupportedMediaType,
+)
+from tirasvakti.domain.models import Barber, Owner, Service
+from tirasvakti.services.admin import AdminService
 from tirasvakti.services.auth import SESSION_DAYS, AuthService
 
 COOKIE = "tv_session"
@@ -24,6 +32,84 @@ class MeOut(BaseModel):
     email: str
 
 
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class BarberIn(Strict):
+    name: str = Field(max_length=200)
+
+
+class BarberPatch(Strict):
+    name: str | None = Field(default=None, max_length=200)
+    is_active: bool | None = None
+    position: int | None = Field(default=None, ge=0, le=1000)
+
+
+class AdminBarberOut(BaseModel):
+    id: int
+    name: str
+    is_active: bool
+    position: int
+
+    @classmethod
+    def of(cls, b: Barber) -> AdminBarberOut:
+        return cls(id=b.id, name=b.name, is_active=b.is_active, position=b.position)
+
+
+class ServiceIn(Strict):
+    name_tr: str = Field(max_length=200)
+    name_en: str = Field(max_length=200)
+    duration_min: int
+    price_try: int = Field(le=1_000_000)
+
+
+class ServicePatch(Strict):
+    name_tr: str | None = Field(default=None, max_length=200)
+    name_en: str | None = Field(default=None, max_length=200)
+    duration_min: int | None = None
+    price_try: int | None = Field(default=None, le=1_000_000)
+    is_active: bool | None = None
+    position: int | None = Field(default=None, ge=0, le=1000)
+
+
+class AdminServiceOut(BaseModel):
+    id: int
+    name_tr: str
+    name_en: str
+    duration_min: int
+    price_try: int
+    is_active: bool
+    position: int
+
+    @classmethod
+    def of(cls, s: Service) -> AdminServiceOut:
+        return cls(
+            id=s.id,
+            name_tr=s.name_tr,
+            name_en=s.name_en,
+            duration_min=s.duration_min,
+            price_try=s.price_try,
+            is_active=s.is_active,
+            position=s.position,
+        )
+
+
+class DayHours(Strict):
+    weekday: int
+    opens_at: time
+    closes_at: time
+
+
+class Week(Strict):
+    days: list[DayHours] = Field(max_length=7)
+
+
+class ClosedDayIO(Strict):
+    day: date
+    note: str | None = Field(default=None, max_length=200)
+
+
 def require_json(request: Request) -> None:
     # A cross-site HTML form cannot send application/json, so this blocks CSRF by forms.
     if request.method in {"POST", "PUT", "PATCH"}:
@@ -34,6 +120,7 @@ def require_json(request: Request) -> None:
 
 def admin_router(
     auth: AuthService,
+    admin: AdminService,
     login_limiter: RateLimiter,
     cookie_secure: bool,
     ip_of: Callable[[Request], str],
@@ -81,4 +168,60 @@ def admin_router(
     def me(owner: Annotated[Owner, Depends(current_owner)]) -> MeOut:
         return MeOut(email=owner.email)
 
+    owner_only = APIRouter(dependencies=[Depends(current_owner)])
+
+    @owner_only.get("/barbers")
+    def list_barbers() -> list[AdminBarberOut]:
+        return [AdminBarberOut.of(b) for b in admin.barbers()]
+
+    @owner_only.post("/barbers", status_code=201)
+    def add_barber(body: BarberIn) -> AdminBarberOut:
+        return AdminBarberOut.of(admin.add_barber(body.name))
+
+    @owner_only.patch("/barbers/{barber_id}")
+    def update_barber(barber_id: int, body: BarberPatch) -> AdminBarberOut:
+        return AdminBarberOut.of(admin.update_barber(barber_id, **body.model_dump()))
+
+    @owner_only.get("/services")
+    def list_services() -> list[AdminServiceOut]:
+        return [AdminServiceOut.of(s) for s in admin.services()]
+
+    @owner_only.post("/services", status_code=201)
+    def add_service(body: ServiceIn) -> AdminServiceOut:
+        return AdminServiceOut.of(admin.add_service(**body.model_dump()))
+
+    @owner_only.patch("/services/{service_id}")
+    def update_service(service_id: int, body: ServicePatch) -> AdminServiceOut:
+        return AdminServiceOut.of(admin.update_service(service_id, **body.model_dump()))
+
+    @owner_only.get("/barbers/{barber_id}/hours")
+    def get_hours(barber_id: int) -> Week:
+        week = admin.hours(barber_id)
+        days = [
+            DayHours(weekday=d, opens_at=h.opens_at, closes_at=h.closes_at) for d, h in week.items()
+        ]
+        return Week(days=sorted(days, key=lambda d: d.weekday))
+
+    @owner_only.put("/barbers/{barber_id}/hours")
+    def set_hours(barber_id: int, body: Week) -> Week:
+        week = {d.weekday: WorkingHours(d.opens_at, d.closes_at) for d in body.days}
+        if len(week) != len(body.days):
+            raise InvalidInput("each weekday may appear once")
+        admin.set_hours(barber_id, week)
+        return get_hours(barber_id)
+
+    @owner_only.get("/closed-days")
+    def list_closed_days() -> list[ClosedDayIO]:
+        return [ClosedDayIO(day=c.day, note=c.note) for c in admin.closed_days()]
+
+    @owner_only.post("/closed-days", status_code=201)
+    def add_closed_day(body: ClosedDayIO) -> ClosedDayIO:
+        admin.add_closed_day(body.day, body.note)
+        return body
+
+    @owner_only.delete("/closed-days/{day}", status_code=204)
+    def remove_closed_day(day: date) -> None:
+        admin.remove_closed_day(day)
+
+    router.include_router(owner_only)
     return router
