@@ -59,7 +59,7 @@ class BookingRepo(Protocol):
         """Active customer bookings that have not ended at `now`, ordered by start."""
         ...
 
-    def add(self, booking: Booking, token_hash: bytes) -> None:
+    def add(self, booking: Booking, token_hash: bytes | None) -> None:
         """Raises SlotUnavailable on overlap and DailyLimitReached on the phone rule."""
         ...
 
@@ -68,6 +68,14 @@ class BookingRepo(Protocol):
         ...
 
     def cancel(self, booking_id: UUID, at: datetime) -> None: ...
+
+    def by_id(self, booking_id: UUID) -> Booking | None:
+        """Customer bookings and blocks alike."""
+        ...
+
+    def on_day(self, day: date) -> list[Booking]:
+        """Every booking and block of a local day, cancelled ones too, ordered by start."""
+        ...
 
 
 class OwnerRepo(Protocol):

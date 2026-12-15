@@ -47,6 +47,8 @@ def _booking(row: Row[Any]) -> Booking:
         local_day=row.local_day,
         status=row.status,
         source=row.source,
+        kind=row.kind,
+        note=row.note,
     )
 
 
@@ -220,11 +222,12 @@ class SqlBookings:
             query = query.where(bookings.c.local_day == day)
         return [_booking(row) for row in self._conn.execute(query.order_by(bookings.c.during))]
 
-    def add(self, booking: Booking, token_hash: bytes) -> None:
+    def add(self, booking: Booking, token_hash: bytes | None) -> None:
         row: dict[str, Any] = {
             "id": booking.id,
             "barber_id": booking.barber_id,
-            "kind": "customer",
+            "kind": booking.kind,
+            "note": booking.note,
             "service_id": booking.service_id,
             "customer_name": booking.customer_name,
             "customer_phone": booking.customer_phone,
@@ -251,6 +254,14 @@ class SqlBookings:
         if row is None:
             return None
         return _booking(row), row.cancel_token_hash
+
+    def by_id(self, booking_id: UUID) -> Booking | None:
+        row = self._conn.execute(select(bookings).where(bookings.c.id == booking_id)).first()
+        return None if row is None else _booking(row)
+
+    def on_day(self, day: date) -> list[Booking]:
+        query = select(bookings).where(bookings.c.local_day == day).order_by(bookings.c.during)
+        return [_booking(row) for row in self._conn.execute(query)]
 
     def cancel(self, booking_id: UUID, at: datetime) -> None:
         self._conn.execute(

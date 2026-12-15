@@ -1,16 +1,18 @@
 import unicodedata
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4
 
 from tirasvakti.domain.availability import WorkingHours
 from tirasvakti.domain.errors import ConflictingBookings, InvalidInput, NotFound
 from tirasvakti.domain.models import Barber, Booking, ClosedDay, Service
 from tirasvakti.domain.ports import UnitOfWork
-from tirasvakti.domain.rules import normalize_name
-from tirasvakti.domain.time import SHOP_TZ
+from tirasvakti.domain.rules import normalize_name, normalize_phone
+from tirasvakti.domain.time import SHOP_TZ, TimeRange, local_day, require_aware
 
 NOTE_MAX = 80
+BLOCK_MAX_MIN = 720
 LABEL_MAX = 60
 
 
@@ -35,6 +37,15 @@ def _outside(booking: Booking, week: dict[int, WorkingHours]) -> bool:
     opens = datetime.combine(booking.local_day, hours.opens_at, tzinfo=SHOP_TZ)
     closes = datetime.combine(booking.local_day, hours.closes_at, tzinfo=SHOP_TZ)
     return booking.span.start < opens or booking.span.end > closes
+
+
+def _note(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    note = " ".join(raw.split()) or None
+    if note and (len(note) > NOTE_MAX or any(unicodedata.category(c)[0] == "C" for c in note)):
+        raise InvalidInput(f"note must be at most {NOTE_MAX} plain characters")
+    return note
 
 
 class AdminService:
@@ -148,10 +159,7 @@ class AdminService:
             return uow.schedule.closed_days()
 
     def add_closed_day(self, day: date, note: str | None) -> None:
-        if note is not None:
-            note = " ".join(note.split()) or None
-            if note and len(note) > NOTE_MAX:
-                raise InvalidInput(f"note must be at most {NOTE_MAX} characters")
+        note = _note(note)
         with self._uow() as uow:
             self._refuse_if_any(uow.bookings.future_active(self._clock(), day=day))
             uow.schedule.add_closed_day(day, note)
@@ -162,6 +170,77 @@ class AdminService:
             if not uow.schedule.remove_closed_day(day):
                 raise NotFound("day is not closed")
             uow.commit()
+
+    def bookings(self, day: date) -> list[Booking]:
+        with self._uow() as uow:
+            return uow.bookings.on_day(day)
+
+    def add_booking(
+        self,
+        barber_id: int,
+        start: datetime,
+        kind: str,
+        service_id: int | None = None,
+        name: str | None = None,
+        phone: str | None = None,
+        minutes: int | None = None,
+        note: str | None = None,
+    ) -> Booking:
+        """The owner may book outside working hours; overlaps are still refused by the database."""
+        if kind not in ("customer", "block"):
+            raise InvalidInput("kind must be customer or block")
+        require_aware(start, "start")
+        try:
+            start = start.astimezone(UTC)
+        except OverflowError as error:
+            raise InvalidInput("start is out of range") from error
+        wall = start.astimezone(SHOP_TZ)
+        if wall.minute % 15 or wall.second or wall.microsecond:
+            raise InvalidInput("start must be on a 15 minute step")
+        if kind == "customer":
+            if name is None or phone is None:
+                raise InvalidInput("a customer booking needs a name and a phone")
+            name, phone = normalize_name(name), normalize_phone(phone)
+        else:
+            if minutes is None or minutes % 15 or not 15 <= minutes <= BLOCK_MAX_MIN:
+                raise InvalidInput(f"a block lasts 15 to {BLOCK_MAX_MIN} minutes in steps of 15")
+            note = _note(note)
+        with self._uow() as uow:
+            barber = uow.barbers.get(barber_id)
+            if barber is None or not barber.is_active:
+                raise NotFound("barber not found")
+            length = timedelta(minutes=minutes or 0)
+            if kind == "customer":
+                service = uow.services.get(service_id) if service_id is not None else None
+                if service is None or not service.is_active:
+                    raise NotFound("service not found")
+                length = service.duration
+            booking = Booking(
+                id=uuid4(),
+                barber_id=barber_id,
+                service_id=service_id if kind == "customer" else None,
+                customer_name=name if kind == "customer" else None,
+                customer_phone=phone if kind == "customer" else None,
+                span=TimeRange(start=start, end=start + length),
+                local_day=local_day(start),
+                status="active",
+                source="owner",
+                kind="customer" if kind == "customer" else "block",
+                note=note if kind == "block" else None,
+            )
+            uow.bookings.add(booking, None)
+            uow.commit()
+        return booking
+
+    def cancel_booking(self, booking_id: UUID) -> Booking:
+        with self._uow() as uow:
+            booking = uow.bookings.by_id(booking_id)
+            if booking is None:
+                raise NotFound("booking not found")
+            if booking.status == "active":
+                uow.bookings.cancel(booking_id, self._clock())
+                uow.commit()
+        return replace(booking, status="cancelled")
 
     @staticmethod
     def _refuse_if_any(bookings: list[Booking]) -> None:

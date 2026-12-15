@@ -33,13 +33,16 @@ class Service:
 class Booking:
     id: UUID
     barber_id: int
-    service_id: int
-    customer_name: str
-    customer_phone: str
+    service_id: int | None
+    customer_name: str | None
+    customer_phone: str | None
     span: TimeRange
     local_day: date
     status: Literal["active", "cancelled"]
     source: Literal["web", "owner"]
+    # A "block" is the owner's break (Mola): no service, no customer.
+    kind: Literal["customer", "block"] = "customer"
+    note: str | None = None
 
 
 @dataclass(frozen=True)

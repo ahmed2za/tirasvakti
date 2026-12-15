@@ -1,10 +1,11 @@
 from collections.abc import Callable
-from datetime import date, time
-from typing import Annotated
+from datetime import date, datetime, time
+from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from tirasvakti.adapters.http.ratelimit import RateLimiter
 from tirasvakti.domain.availability import WorkingHours
@@ -14,7 +15,7 @@ from tirasvakti.domain.errors import (
     Unauthorized,
     UnsupportedMediaType,
 )
-from tirasvakti.domain.models import Barber, Owner, Service
+from tirasvakti.domain.models import Barber, Booking, Owner, Service
 from tirasvakti.services.admin import AdminService
 from tirasvakti.services.auth import SESSION_DAYS, AuthService
 
@@ -105,6 +106,54 @@ class Week(Strict):
     days: list[DayHours] = Field(max_length=7)
 
 
+class AdminBookingIn(Strict):
+    barber_id: int
+    start: AwareDatetime
+    kind: Literal["customer", "block"]
+    service_id: int | None = None
+    name: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    minutes: int | None = None
+    note: str | None = Field(default=None, max_length=200)
+
+
+class AdminBookingOut(BaseModel):
+    """For the owner only: carries the customer's name and phone."""
+
+    id: UUID
+    barber_id: int
+    service_id: int | None
+    kind: str
+    status: str
+    source: str
+    start: datetime
+    end: datetime
+    customer_name: str | None
+    customer_phone: str | None
+    note: str | None
+
+    @classmethod
+    def of(cls, b: Booking) -> AdminBookingOut:
+        return cls(
+            id=b.id,
+            barber_id=b.barber_id,
+            service_id=b.service_id,
+            kind=b.kind,
+            status=b.status,
+            source=b.source,
+            start=b.span.start,
+            end=b.span.end,
+            customer_name=b.customer_name,
+            customer_phone=b.customer_phone,
+            note=b.note,
+        )
+
+
+def no_store(response: Response) -> None:
+    # Admin answers hold names and phones; browsers and proxies must not keep them.
+    response.headers["Cache-Control"] = "no-store"
+
+
 class ClosedDayIO(Strict):
     day: date
     note: str | None = Field(default=None, max_length=200)
@@ -168,7 +217,19 @@ def admin_router(
     def me(owner: Annotated[Owner, Depends(current_owner)]) -> MeOut:
         return MeOut(email=owner.email)
 
-    owner_only = APIRouter(dependencies=[Depends(current_owner)])
+    owner_only = APIRouter(dependencies=[Depends(current_owner), Depends(no_store)])
+
+    @owner_only.get("/bookings")
+    def day_bookings(date: date) -> list[AdminBookingOut]:
+        return [AdminBookingOut.of(b) for b in admin.bookings(date)]
+
+    @owner_only.post("/bookings", status_code=201)
+    def add_booking(body: AdminBookingIn) -> AdminBookingOut:
+        return AdminBookingOut.of(admin.add_booking(**body.model_dump()))
+
+    @owner_only.post("/bookings/{booking_id}/cancel")
+    def cancel_booking(booking_id: UUID) -> AdminBookingOut:
+        return AdminBookingOut.of(admin.cancel_booking(booking_id))
 
     @owner_only.get("/barbers")
     def list_barbers() -> list[AdminBarberOut]:

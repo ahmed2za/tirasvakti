@@ -65,7 +65,7 @@ class BookingOut(BaseModel):
 
     id: UUID
     barber_id: int
-    service_id: int
+    service_id: int | None
     start: datetime
     end: datetime
     status: str

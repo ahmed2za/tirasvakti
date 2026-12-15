@@ -3,12 +3,12 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time
 from types import TracebackType
 from typing import Self
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from tirasvakti.domain.availability import WorkingHours
 from tirasvakti.domain.errors import DailyLimitReached, SlotUnavailable
 from tirasvakti.domain.models import Barber, Booking, ClosedDay, Owner, Service
-from tirasvakti.domain.time import TimeRange
+from tirasvakti.domain.time import TimeRange, local_day
 
 
 @dataclass
@@ -17,7 +17,6 @@ class State:
     services: list[Service]
     hours: dict[tuple[int, int], WorkingHours]
     closed_days: dict[date, str | None]
-    blocks: list[tuple[int, TimeRange]]
     bookings: dict[UUID, tuple[Booking, bytes | None]] = field(default_factory=dict)
     owners: list[Owner] = field(default_factory=list)
     sessions: dict[bytes, tuple[int, datetime]] = field(default_factory=dict)
@@ -112,16 +111,27 @@ class FakeBookings:
     def __init__(self, uow: FakeUnitOfWork) -> None:
         self.uow = uow
 
-    def _active(self) -> list[Booking]:
-        return [b for b, _ in self.uow.state.bookings.values() if b.status == "active"]
+    def _active(self, kind: str | None = "customer") -> list[Booking]:
+        return [
+            b
+            for b, _ in self.uow.state.bookings.values()
+            if b.status == "active" and kind in (None, b.kind)
+        ]
 
     def busy(self, barber_id: int, window: TimeRange) -> list[TimeRange]:
-        spans = [b.span for b in self._active() if b.barber_id == barber_id]
-        spans += [s for bid, s in self.uow.state.blocks if bid == barber_id]
-        return [s for s in spans if s.overlaps(window)]
+        spans = [b.span for b in self._active(None) if b.barber_id == barber_id]
+        return sorted((s for s in spans if s.overlaps(window)), key=lambda s: s.start)
 
     def count_active(self, barber_id: int, day: date) -> int:
         return sum(1 for b in self._active() if b.barber_id == barber_id and b.local_day == day)
+
+    def by_id(self, booking_id: UUID) -> Booking | None:
+        found = self.uow.state.bookings.get(booking_id)
+        return None if found is None else found[0]
+
+    def on_day(self, day: date) -> list[Booking]:
+        found = [b for b, _ in self.uow.state.bookings.values() if b.local_day == day]
+        return sorted(found, key=lambda b: b.span.start)
 
     def future_active(
         self,
@@ -140,7 +150,7 @@ class FakeBookings:
         ]
         return sorted(found, key=lambda b: b.span.start)
 
-    def add(self, booking: Booking, token_hash: bytes) -> None:
+    def add(self, booking: Booking, token_hash: bytes | None) -> None:
         if booking.barber_id in self.uow.fail_next_add_for:
             self.uow.fail_next_add_for.discard(booking.barber_id)
             raise SlotUnavailable("lost the race")
@@ -156,7 +166,8 @@ class FakeBookings:
         self.uow.state.bookings[booking.id] = (booking, token_hash)
 
     def get(self, booking_id: UUID) -> tuple[Booking, bytes | None] | None:
-        return self.uow.state.bookings.get(booking_id)
+        found = self.uow.state.bookings.get(booking_id)
+        return found if found is not None and found[0].kind == "customer" else None
 
     def cancel(self, booking_id: UUID, at: datetime) -> None:
         booking, token_hash = self.uow.state.bookings[booking_id]
@@ -203,7 +214,21 @@ class FakeUnitOfWork:
         blocks: list[tuple[int, TimeRange]] | None = None,
     ) -> None:
         closed = dict.fromkeys(closed_days or set())
-        self._committed = State(barbers, services, hours, closed, blocks or [])
+        self._committed = State(barbers, services, hours, closed)
+        for barber_id, span in blocks or []:
+            block = Booking(
+                id=uuid4(),
+                barber_id=barber_id,
+                service_id=None,
+                customer_name=None,
+                customer_phone=None,
+                span=span,
+                local_day=local_day(span.start),
+                status="active",
+                source="owner",
+                kind="block",
+            )
+            self._committed.bookings[block.id] = (block, None)
         self.state = self._committed
         self.fail_next_add_for: set[int] = set()
         self.barbers = FakeBarbers(self)
