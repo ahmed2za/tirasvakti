@@ -109,12 +109,15 @@ bookings = Table(
     Column("note", Text),
     created_at(),
     Column("cancelled_at", DateTime(timezone=True)),
+    # Set when name and phone were erased for KVKK; the slot itself stays for statistics.
+    Column("erased_at", DateTime(timezone=True)),
     CheckConstraint("kind IN ('customer', 'block')", name="bookings_kind"),
     CheckConstraint("status IN ('active', 'cancelled')", name="bookings_status"),
     CheckConstraint("source IN ('web', 'owner')", name="bookings_source"),
     CheckConstraint(
-        "(kind = 'customer' AND service_id IS NOT NULL AND customer_name IS NOT NULL"
-        " AND customer_phone IS NOT NULL)"
+        "(kind = 'customer' AND service_id IS NOT NULL AND ("
+        "(customer_name IS NOT NULL AND customer_phone IS NOT NULL)"
+        " OR (erased_at IS NOT NULL AND customer_name IS NULL AND customer_phone IS NULL)))"
         " OR (kind = 'block' AND service_id IS NULL AND customer_name IS NULL"
         " AND customer_phone IS NULL)",
         name="bookings_customer_fields",

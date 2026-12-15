@@ -129,6 +129,17 @@ class FakeBookings:
         found = self.uow.state.bookings.get(booking_id)
         return None if found is None else found[0]
 
+    def erase_personal_data(self, ended_before: datetime, at: datetime) -> int:
+        rows = self.uow.state.bookings
+        found = [
+            (b, h)
+            for b, h in rows.values()
+            if b.kind == "customer" and b.customer_name is not None and b.span.end < ended_before
+        ]
+        for b, h in found:
+            rows[b.id] = (replace(b, customer_name=None, customer_phone=None), h)
+        return len(found)
+
     def on_day(self, day: date) -> list[Booking]:
         found = [b for b, _ in self.uow.state.bookings.values() if b.local_day == day]
         return sorted(found, key=lambda b: b.span.start)

@@ -23,6 +23,12 @@ The owner's account can only be created from the command line; the password is a
 uv run python -m tirasvakti.cli create-owner owner@example.com
 ```
 
+Customer names and phone numbers are kept for 30 days after the appointment and then erased (KVKK). Run this once a day, from cron or a systemd timer:
+
+```sh
+uv run python -m tirasvakti.cli purge-personal-data
+```
+
 The app reads its settings from the environment (`DATABASE_URL`, `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_PHONE`, `TRUSTED_PROXIES`, `COOKIE_SECURE`); `.env.example` lists them. `GET http://127.0.0.1:8000/api/health` returns `{"status": "ok"}` when the database answers and 503 when it does not.
 
 Checks: `uv run ruff check .`, `uv run mypy`, `uv run pytest`. Integration tests run against PostgreSQL when `TEST_DATABASE_URL` is set and are skipped otherwise.

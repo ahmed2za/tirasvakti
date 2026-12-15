@@ -45,3 +45,10 @@ def test_create_owner_refuses_mismatch_and_short(
 
 def test_clock_is_utc() -> None:
     assert cli.now().tzinfo is UTC
+
+
+def test_purge_command(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    uow = two_barber_shop()
+    monkeypatch.setattr(cli, "build_uow_factory", lambda: lambda: uow)
+    assert cli.main(["purge-personal-data"]) == 0
+    assert "erased 0" in capsys.readouterr().out

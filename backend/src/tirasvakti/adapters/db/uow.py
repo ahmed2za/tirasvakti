@@ -259,6 +259,18 @@ class SqlBookings:
         row = self._conn.execute(select(bookings).where(bookings.c.id == booking_id)).first()
         return None if row is None else _booking(row)
 
+    def erase_personal_data(self, ended_before: datetime, at: datetime) -> int:
+        query = (
+            update(bookings)
+            .where(
+                bookings.c.kind == "customer",
+                bookings.c.erased_at.is_(None),
+                func.upper(bookings.c.during) < ended_before,
+            )
+            .values(customer_name=None, customer_phone=None, erased_at=at)
+        )
+        return self._conn.execute(query).rowcount
+
     def on_day(self, day: date) -> list[Booking]:
         query = select(bookings).where(bookings.c.local_day == day).order_by(bookings.c.during)
         return [_booking(row) for row in self._conn.execute(query)]

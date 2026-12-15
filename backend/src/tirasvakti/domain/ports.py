@@ -73,6 +73,10 @@ class BookingRepo(Protocol):
         """Customer bookings and blocks alike."""
         ...
 
+    def erase_personal_data(self, ended_before: datetime, at: datetime) -> int:
+        """Blank name and phone of customer bookings that ended before `ended_before`."""
+        ...
+
     def on_day(self, day: date) -> list[Booking]:
         """Every booking and block of a local day, cancelled ones too, ordered by start."""
         ...
