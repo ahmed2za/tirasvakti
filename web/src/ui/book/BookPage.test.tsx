@@ -77,10 +77,15 @@ describe("BookPage", () => {
     expect(within(receipt).getByText("₺250")).toBeInTheDocument();
     const link = `http://localhost:3000/r/${BOOKING_ID}#secret-token`;
     expect(within(receipt).getByText(link)).toBeInTheDocument();
-    expect(within(receipt).getByRole("link", { name: "Add to calendar" })).toHaveAttribute(
-      "download",
-      "randevu.ics",
-    );
+    const saved = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const create = vi.fn<(file: Blob) => string>(() => "blob:ics");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
+    await user.click(within(receipt).getByRole("button", { name: "Add to calendar" }));
+    const file = create.mock.calls[0]?.[0] as Blob;
+    expect(file.type).toBe("text/calendar;charset=utf-8");
+    expect(await file.text()).toContain("BEGIN:VCALENDAR");
+    expect(saved.mock.contexts[0]).toMatchObject({ href: "blob:ics", download: "randevu.ics" });
+    saved.mockRestore();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       service_id: 1,
       barber_id: null,
@@ -149,9 +154,9 @@ describe("BookPage", () => {
     );
     expect(calls.at(-1)?.url.search).toBe("?service_id=2&date=2026-12-15&barber_id=1");
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("heading", { name: "Choose your barber" })).toHaveFocus();
+    expect(await screen.findByRole("heading", { name: "Choose your barber" })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("heading", { name: "Which service?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Which service?" })).toBeInTheDocument();
   });
 
   it("offers a retry when loading fails", async () => {
@@ -268,5 +273,42 @@ describe("review follow-ups", () => {
     await user.click(screen.getByRole("button", { name: "Confirm booking" }));
     await user.click(await screen.findByRole("button", { name: "Copy link" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Copying did not work. Select the link above and copy it.");
+  });
+});
+
+describe("browser back", () => {
+  it("goes one booking step back and keeps what was picked", async () => {
+    api();
+    const user = userEvent.setup();
+    renderPage();
+    await toDetails(user);
+    await user.type(screen.getByLabelText("Full name"), "Ali Kaya");
+    act(() => {
+      window.history.back();
+    });
+    expect(await screen.findByRole("heading", { name: "Pick a day and time" })).toHaveFocus();
+    act(() => {
+      window.history.back();
+    });
+    expect(await screen.findByRole("heading", { name: "Choose your barber" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /No preference/ }));
+    await user.click(await screen.findByRole("button", { name: "11:00" }));
+    expect(screen.getByLabelText("Full name")).toHaveValue("Ali Kaya");
+  });
+
+  it("leaves a saved booking for a fresh start instead of reopening the form", async () => {
+    api();
+    const user = userEvent.setup();
+    renderPage();
+    await toDetails(user);
+    await user.type(screen.getByLabelText("Full name"), "Ali Kaya");
+    await user.type(screen.getByLabelText("Mobile phone"), "05551112233");
+    await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+    await screen.findByRole("region", { name: "You're booked" });
+    act(() => {
+      window.history.back();
+    });
+    expect(await screen.findByRole("heading", { name: "Which service?" })).toBeInTheDocument();
+    expect(window.history.state).toBeNull();
   });
 });

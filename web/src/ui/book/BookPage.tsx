@@ -17,6 +17,11 @@ import { Receipt } from "./Receipt";
 const loadCatalog = () =>
   Promise.all([api.get<Service[]>("/api/services"), api.get<Barber[]>("/api/barbers")]);
 
+// Each step forward adds a history entry marked with this key, so browser back walks the steps.
+const KEY = "bookStep";
+const ORDER: Step[] = ["service", "barber", "time", "details"];
+const isStepEntry = (state: unknown) => typeof state === "object" && state !== null && KEY in state;
+
 const STEPS: [Step, MessageKey][] = [
   ["service", "step.service"],
   ["barber", "step.barber"],
@@ -46,6 +51,31 @@ export function BookPage({ shop }: { shop: Shop | null }) {
     moved.current = true;
     dispatch(action);
   }, []);
+  const shown = useRef(state.step);
+  useEffect(() => {
+    const from = ORDER.indexOf(shown.current);
+    if (from !== -1 && ORDER.indexOf(state.step) > from) {
+      window.history.pushState({ [KEY]: state.step }, "", window.location.href);
+    }
+    shown.current = state.step;
+  }, [state.step]);
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      const step = shown.current;
+      if (step !== "service" && step !== "done") {
+        go({ type: "back" });
+        return;
+      }
+      // A saved booking (or a restart) leaves step entries behind: skip them to the page's own entry.
+      if (isStepEntry(event.state)) window.history.back();
+      else if (step === "done") go({ type: "reset" });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [go]);
+
   // Also after the catalog reloads, which unmounts the heading.
   const ready = catalog.status === "ready";
   useEffect(() => {
@@ -119,7 +149,9 @@ function BackButton({ go }: { go: Dispatch<BookingAction> }) {
       type="button"
       className="text-button back"
       onClick={() => {
-        go({ type: "back" });
+        // Through history when we added the entry, so browser back and this button stay in step.
+        if (isStepEntry(window.history.state)) window.history.back();
+        else go({ type: "back" });
       }}
     >
       {t("common.back")}

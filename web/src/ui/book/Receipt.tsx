@@ -34,6 +34,18 @@ export function Receipt({ result, service, barber, shop, headingRef, onAgain }: 
     stamp: new Date(),
   });
 
+  function saveCalendar() {
+    const href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.download = "randevu.ics";
+    anchor.click();
+    // The download may read the URL after click() returns.
+    setTimeout(() => {
+      URL.revokeObjectURL(href);
+    }, 1000);
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
@@ -74,13 +86,9 @@ export function Receipt({ result, service, barber, shop, headingRef, onAgain }: 
         </div>
       </div>
       <div className="receipt-actions">
-        <a
-          className="button"
-          href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`}
-          download="randevu.ics"
-        >
+        <button type="button" className="button" onClick={saveCalendar}>
           {t("receipt.calendar")}
-        </a>
+        </button>
       </div>
       <div className="cancel-link">
         <h3>{t("receipt.cancelLink")}</h3>
