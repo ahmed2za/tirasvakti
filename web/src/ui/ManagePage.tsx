@@ -9,6 +9,18 @@ import { ErrorNote, Loading } from "./states";
 import { Summary } from "./Summary";
 import { codeOf, useLoad } from "./useLoad";
 
+// The backend reads at most 200 characters (TokenIn); anything else cannot be a real link.
+const TOKEN_MAX = 200;
+
+function readToken(fragment: string): string | null {
+  try {
+    const token = decodeURIComponent(fragment);
+    return token === "" || token.length > TOKEN_MAX ? null : token;
+  } catch {
+    return null;
+  }
+}
+
 interface Envelope {
   booking: PublicBooking;
 }
@@ -16,10 +28,10 @@ interface Envelope {
 export function ManagePage({ id, shop }: { id: string; shop: Shop | null }) {
   const { t, lang } = useLang();
   // The token lives after "#": browsers never send it, and we only send it in a POST body.
-  const [token] = useState(() => decodeURIComponent(window.location.hash.slice(1)));
+  const [token] = useState(() => readToken(window.location.hash.slice(1)));
   const load = useCallback(
     () =>
-      token === ""
+      token === null
         ? Promise.reject(new ApiError(404, "not_found"))
         : Promise.all([
             api.post<Envelope>(`/api/bookings/${id}/view`, { token }),
@@ -35,7 +47,8 @@ export function ManagePage({ id, shop }: { id: string; shop: Shop | null }) {
 
   if (loaded.status === "loading") return <Loading />;
   if (loaded.status === "error") {
-    if (loaded.code !== "not_found") return <ErrorNote code={loaded.code} onRetry={retry} />;
+    // The backend answers 422 to a token it cannot read; for the customer that is the same wrong link.
+    if (loaded.code !== "not_found" && loaded.code !== "invalid_input") return <ErrorNote code={loaded.code} onRetry={retry} />;
     return (
       <section className="notice">
         <h1>{t("manage.notFound")}</h1>

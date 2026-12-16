@@ -28,6 +28,7 @@ export const tr = {
   "details.name": "Ad soyad",
   "details.phone": "Cep telefonu",
   "details.phoneHint": "Örnek: 0555 123 45 67",
+  "details.invalid": "Adınızı ve telefon numaranızı kontrol edin.",
   "details.missing": "Lütfen adınızı ve telefon numaranızı yazın.",
   "details.privacy": "Adınız ve telefonunuz yalnızca bu randevu için kullanılır ve randevudan 30 gün sonra silinir.",
   "details.privacyLink": "Aydınlatma metni",
@@ -140,13 +141,14 @@ export const tr = {
   "settings.needDate": "Bir tarih seçin.",
   "settings.badHours": "{day}: kapanış saati açılıştan sonra olmalı.",
   "admin.missing": "Bir hizmet seçin, adı ve telefonu yazın.",
+  "settings.noBarbers": "Önce bir berber ekleyin.",
   "settings.saved": "Kaydedildi.",
   "settings.conflict": "Önce bu randevuları iptal edin ya da taşıyın:",
 
   "error.network": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
   "error.generic": "Bir sorun oldu. Biraz sonra tekrar deneyin.",
   "error.daily_limit": "Bu telefon numarasıyla o gün için zaten bir randevu var.",
-  "error.invalid_input": "Adınızı ve telefon numaranızı kontrol edin.",
+  "error.invalid_input": "Bilgilerden biri geçersiz. Kontrol edip tekrar deneyin.",
   "error.rate_limited": "Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.",
   "error.cancel_window_closed": "Randevuya 2 saatten az kaldığı için artık internetten iptal edilemiyor. Lütfen dükkânı arayın.",
 } as const;

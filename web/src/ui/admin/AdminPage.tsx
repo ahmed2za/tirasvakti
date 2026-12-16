@@ -106,7 +106,9 @@ export function AdminPage() {
   const cancelled = dayBookings.filter((b) => b.status === "cancelled");
   // Inactive barbers only appear on days they still have entries.
   const barbers = allBarbers.filter((b) => b.is_active || active.some((x) => x.barber_id === b.id));
-  const shownId = shown ?? barbers[0]?.id;
+  const shownId = barbers.some((b) => b.id === shown) ? (shown ?? undefined) : barbers[0]?.id;
+  // A new entry can only go to a barber who still takes bookings.
+  const addFor = barbers.find((b) => b.id === shownId && b.is_active)?.id;
   const entry = dayBookings.find((b) => b.id === selected);
   const changed = () => {
     setRefresh((n) => n + 1);
@@ -168,7 +170,7 @@ export function AdminPage() {
               day={day}
               barbers={barbers.filter((b) => b.is_active)}
               services={services.filter((s) => s.is_active)}
-              barberId={shownId}
+              barberId={addFor}
               onClose={() => {
                 setAdding(false);
               }}

@@ -270,3 +270,22 @@ it("fits a 15-minute entry on one line and names clamped barbers in full", async
   expect(long).not.toHaveAttribute("data-size");
   expect(screen.getByRole("heading", { level: 3, name: "Mehmet" })).toHaveAttribute("title", "Mehmet");
 });
+
+it("keeps a barber column on screen when the picked barber is gone the next day", async () => {
+  api({
+    "GET /api/admin/bookings": (_body, url) => ({
+      status: 200,
+      body: url.searchParams.get("date") === "2026-12-14" ? [adminBooking({ barber_id: 3 })] : [],
+    }),
+  });
+  const user = userEvent.setup();
+  renderAdmin();
+  await screen.findByRole("region", { name: "Eski" });
+  await user.selectOptions(screen.getByLabelText("Barber shown"), "3");
+  await user.click(screen.getByRole("button", { name: "Next day" }));
+  await screen.findByText("Nothing booked on this day.");
+  expect(screen.getByRole("region", { name: "Ahmet" })).toHaveAttribute("data-narrow-hidden", "false");
+  expect(screen.getByLabelText("Barber shown")).toHaveValue("1");
+  await user.click(screen.getByRole("button", { name: "New entry" }));
+  expect(within(screen.getByRole("complementary")).getByLabelText("Barber")).toHaveValue("1");
+});

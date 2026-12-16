@@ -104,3 +104,25 @@ it("offers a retry when the server fails", async () => {
   renderPage("#secret-token");
   expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
+
+describe("changed cancel links", () => {
+  it("says not found for a broken percent sequence instead of crashing", async () => {
+    const { fetchMock } = mockApi(lists);
+    renderPage("#abc%");
+    expect(await screen.findByRole("heading", { name: "We could not find this booking." })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("says not found for a token the server would not even read", async () => {
+    const { fetchMock } = mockApi(lists);
+    renderPage(`#${"a".repeat(201)}`);
+    expect(await screen.findByRole("heading", { name: "We could not find this booking." })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("treats a rejected token as not found", async () => {
+    mockApi({ ...lists, [`POST /api/bookings/${BOOKING_ID}/view`]: { status: 422, body: { error: "invalid_input", message: "x" } } });
+    renderPage("#short");
+    expect(await screen.findByRole("heading", { name: "We could not find this booking." })).toBeInTheDocument();
+  });
+});

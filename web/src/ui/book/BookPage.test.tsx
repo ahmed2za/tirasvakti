@@ -212,3 +212,14 @@ it("books in Turkish without shop details", async () => {
   expect(within(receipt).getByText("Saç kesimi")).toBeInTheDocument();
   expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
 });
+
+it("explains a rejected name or phone in those words", async () => {
+  api({ "POST /api/bookings": { status: 422, body: { error: "invalid_input", message: "x" } } });
+  const user = userEvent.setup();
+  renderPage();
+  await toDetails(user);
+  await user.type(screen.getByLabelText("Full name"), "A");
+  await user.type(screen.getByLabelText("Mobile phone"), "123");
+  await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Please check your name and phone number.");
+});

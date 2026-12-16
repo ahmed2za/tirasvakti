@@ -282,3 +282,19 @@ describe("settings edges", () => {
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });
+
+it("lets a new shop set hours for its first barber without a reload", async () => {
+  const { calls } = api({
+    "GET /api/admin/barbers": { status: 200, body: [] },
+    "POST /api/admin/barbers": { status: 201, body: { id: 1, name: "Ahmet", is_active: true, position: 0 } },
+  });
+  const user = userEvent.setup();
+  renderSettings();
+  const hours = await screen.findByRole("region", { name: "Working hours" });
+  expect(within(hours).getByText("Add a barber first.")).toBeInTheDocument();
+  const barbers = screen.getByRole("region", { name: "Barbers" });
+  await user.type(within(barbers).getByRole("textbox", { name: "New barber" }), "Ahmet");
+  await user.click(within(barbers).getByRole("button", { name: "Add barber" }));
+  expect(await within(hours).findByRole("checkbox", { name: "Open on Monday" })).toBeChecked();
+  expect(calls.some((c) => c.url.pathname.includes("undefined"))).toBe(false);
+});

@@ -50,3 +50,23 @@ describe("useLang", () => {
 it("has the same keys in both languages", () => {
   expect(Object.keys(en).sort()).toEqual(Object.keys(tr).sort());
 });
+
+describe("blocked storage", () => {
+  it("still picks and switches a language when localStorage throws", () => {
+    const blocked = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+    try {
+      expect(initialLang("en-US")).toBe("en");
+      const { result } = renderHook(() => useLang(), { wrapper });
+      act(() => {
+        result.current.setLang("tr");
+      });
+      expect(result.current.lang).toBe("tr");
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});

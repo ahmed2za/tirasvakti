@@ -35,9 +35,13 @@ function toDays(week: DayHours[]): Day[] {
 
 export function HoursSection({ barbers }: { barbers: AdminBarber[] }) {
   const { t } = useLang();
-  const [barberId, setBarberId] = useState(barbers[0]?.id);
+  const [picked, setPicked] = useState<number | null>(null);
+  const barberId = barbers.some((b) => b.id === picked) ? picked : (barbers[0]?.id ?? null);
   const load = useCallback(
-    () => api.get<{ days: DayHours[] }>(`/api/admin/barbers/${String(barberId)}/hours`),
+    () =>
+      barberId === null
+        ? Promise.resolve({ days: [] })
+        : api.get<{ days: DayHours[] }>(`/api/admin/barbers/${String(barberId)}/hours`),
     [barberId],
   );
   const [week, retry] = useLoad(load);
@@ -45,13 +49,14 @@ export function HoursSection({ barbers }: { barbers: AdminBarber[] }) {
   return (
     <section className="settings-block" aria-labelledby="set-hours">
       <h2 id="set-hours">{t("settings.hours")}</h2>
-      <div className="field field-inline">
+      {barberId === null && <p className="empty">{t("settings.noBarbers")}</p>}
+      <div className="field field-inline" hidden={barberId === null}>
         <label htmlFor="hours-barber">{t("admin.barber")}</label>
         <select
           id="hours-barber"
-          value={barberId}
+          value={barberId ?? ""}
           onChange={(e) => {
-            setBarberId(Number(e.target.value));
+            setPicked(Number(e.target.value));
           }}
         >
           {barbers.map((b) => (
@@ -63,7 +68,7 @@ export function HoursSection({ barbers }: { barbers: AdminBarber[] }) {
       </div>
       {week.status === "loading" && <Loading />}
       {week.status === "error" && <ErrorNote code={week.code} onRetry={retry} />}
-      {week.status === "ready" && barberId !== undefined && (
+      {week.status === "ready" && barberId !== null && (
         <WeekForm key={barberId} barberId={barberId} initial={toDays(week.data.days)} barbers={barbers} />
       )}
     </section>

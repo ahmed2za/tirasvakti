@@ -30,6 +30,7 @@ export const en: Record<MessageKey, string> = {
   "details.name": "Full name",
   "details.phone": "Mobile phone",
   "details.phoneHint": "For example: 0555 123 45 67",
+  "details.invalid": "Please check your name and phone number.",
   "details.missing": "Please enter your name and phone number.",
   "details.privacy": "Your name and phone are used only for this appointment and are deleted 30 days after it.",
   "details.privacyLink": "Privacy notice",
@@ -142,13 +143,14 @@ export const en: Record<MessageKey, string> = {
   "settings.needDate": "Choose a date.",
   "settings.badHours": "{day}: the closing time must be later than the opening time.",
   "admin.missing": "Choose a service and enter the name and phone.",
+  "settings.noBarbers": "Add a barber first.",
   "settings.saved": "Saved.",
   "settings.conflict": "Cancel or move these bookings first:",
 
   "error.network": "Could not reach the server. Check your connection and try again.",
   "error.generic": "Something went wrong. Please try again in a moment.",
   "error.daily_limit": "This phone number already has a booking on that day.",
-  "error.invalid_input": "Please check your name and phone number.",
+  "error.invalid_input": "Some of the information is not valid. Please check it and try again.",
   "error.rate_limited": "Too many attempts. Please try again in a moment.",
   "error.cancel_window_closed": "It is less than 2 hours to your appointment, so it can no longer be cancelled online. Please call the shop.",
 };

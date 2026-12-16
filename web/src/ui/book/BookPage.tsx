@@ -336,7 +336,7 @@ function DetailsStep({ state, go, headingRef, service, barbers }: StepProps & { 
         </div>
         {error !== null && (
           <p role="alert" className="alert">
-            {missing ? t("details.missing") : t(errorKey(error))}
+            {missing ? t("details.missing") : error === "invalid_input" ? t("details.invalid") : t(errorKey(error))}
           </p>
         )}
         <p className="privacy">

@@ -10,8 +10,16 @@ export type Translate = (key: MessageKey, vars?: Record<string, string>) => stri
 const STORAGE_KEY = "tv-lang";
 const MESSAGES: Record<Lang, Record<MessageKey, string>> = { tr, en };
 
+function savedLang(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function initialLang(browserLang: string): Lang {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = savedLang();
   if (saved === "tr" || saved === "en") return saved;
   return browserLang.toLowerCase().startsWith("en") ? "en" : "tr";
 }
@@ -32,7 +40,11 @@ export function LangProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const setLang = useCallback((next: Lang) => {
-    localStorage.setItem(STORAGE_KEY, next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Storage is blocked; the choice lasts until reload.
+    }
     setLangState(next);
   }, []);
 
