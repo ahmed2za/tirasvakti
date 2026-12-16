@@ -41,3 +41,27 @@ export const BARBERS = [
   { id: 2, name: "Mehmet" },
 ];
 export const BOOKING_ID = "0b8f2c3e-9a1d-4c5e-8f00-1234567890ab";
+
+export const ADMIN_BARBERS = [
+  { id: 1, name: "Ahmet", is_active: true, position: 0 },
+  { id: 2, name: "Mehmet", is_active: true, position: 1 },
+  { id: 3, name: "Eski", is_active: false, position: 2 },
+];
+export const ADMIN_SERVICES = SERVICES.map((s, i) => ({ ...s, is_active: true, position: i }));
+
+export function adminBooking(over: Record<string, unknown>) {
+  return {
+    id: "b1",
+    barber_id: 1,
+    service_id: 1,
+    kind: "customer",
+    status: "active",
+    source: "web",
+    start: "2026-12-14T07:00:00Z",
+    end: "2026-12-14T07:30:00Z",
+    customer_name: "Ali Kaya",
+    customer_phone: "+905551112233",
+    note: null,
+    ...over,
+  };
+}

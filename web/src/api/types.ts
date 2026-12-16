@@ -35,3 +35,27 @@ export interface Created {
   booking: PublicBooking;
   cancel_token: string;
 }
+
+export interface AdminBarber extends Barber {
+  is_active: boolean;
+  position: number;
+}
+
+export interface AdminService extends Service {
+  is_active: boolean;
+  position: number;
+}
+
+export interface AdminBooking {
+  id: string;
+  barber_id: number;
+  service_id: number | null;
+  kind: "customer" | "block";
+  status: "active" | "cancelled";
+  source: "web" | "owner";
+  start: string;
+  end: string;
+  customer_name: string | null;
+  customer_phone: string | null;
+  note: string | null;
+}

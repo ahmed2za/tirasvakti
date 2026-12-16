@@ -3,6 +3,8 @@ import type { Shop } from "../api/types";
 import { useLang } from "../i18n";
 import { useRoute } from "../router";
 import type { Route } from "../router";
+import { AdminPage } from "./admin/AdminPage";
+import { LoginPage } from "./admin/LoginPage";
 import { BookPage } from "./book/BookPage";
 import { KvkkPage } from "./KvkkPage";
 import { LangSwitch } from "./LangSwitch";
@@ -33,10 +35,12 @@ function Page({ route, shop }: { route: Route; shop: Shop | null }) {
       return <ManagePage key={route.id} id={route.id} shop={shop} />;
     case "kvkk":
       return <KvkkPage shop={shop} />;
+    case "login":
+      return <LoginPage />;
+    case "admin":
+      return <AdminPage />;
     case "notFound":
       return <NotFound />;
-    default:
-      return null;
   }
 }
 

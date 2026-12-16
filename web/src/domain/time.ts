@@ -53,3 +53,25 @@ export function dayParts(day: string, lang: Lang): { weekday: string; day: strin
     month: part({ month: "short" }),
   };
 }
+
+/** Minutes after local midnight in Istanbul. */
+export function istanbulMinutes(iso: string): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SHOP_TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const value = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return value("hour") * 60 + value("minute");
+}
+
+export function clock(minutes: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/** shortcut: Türkiye has kept UTC+3 all year since 2016; use a tz library if that ever changes. */
+export function istanbulIso(day: string, minutes: number): string {
+  return `${day}T${clock(minutes)}:00+03:00`;
+}

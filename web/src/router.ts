@@ -22,8 +22,9 @@ export function matchRoute(pathname: string): Route {
   return { name: "notFound" };
 }
 
-export function navigate(path: string): void {
-  window.history.pushState(null, "", path);
+export function navigate(path: string, options: { replace?: boolean } = {}): void {
+  if (options.replace === true) window.history.replaceState(null, "", path);
+  else window.history.pushState(null, "", path);
   window.dispatchEvent(new Event(CHANGE));
 }
 

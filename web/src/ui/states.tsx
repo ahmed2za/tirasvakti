@@ -7,6 +7,7 @@ export const KNOWN = new Set<string>([
   "invalid_input",
   "rate_limited",
   "cancel_window_closed",
+  "invalid_credentials",
   "slot_unavailable",
 ]);
 
