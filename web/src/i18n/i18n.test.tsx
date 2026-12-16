@@ -38,7 +38,7 @@ describe("useLang", () => {
 
   it("fills in named values", () => {
     const { result } = renderHook(() => useLang(), { wrapper });
-    expect(result.current.t("price.try", { amount: "250" })).toContain("250");
+    expect(result.current.t("service.duration", { min: "30" })).toBe("30 dk");
   });
 
   it("needs the provider", () => {

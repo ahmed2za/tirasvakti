@@ -1,8 +1,17 @@
+import { api } from "../api/client";
+import type { Shop } from "../api/types";
 import { useLang } from "../i18n";
 import { useRoute } from "../router";
 import type { Route } from "../router";
+import { BookPage } from "./book/BookPage";
+import { KvkkPage } from "./KvkkPage";
 import { LangSwitch } from "./LangSwitch";
 import { Link } from "./Link";
+import { ManagePage } from "./ManagePage";
+import { ErrorNote } from "./states";
+import { useLoad } from "./useLoad";
+
+const loadShop = () => api.get<Shop>("/api/shop");
 
 function NotFound() {
   const { t } = useLang();
@@ -16,8 +25,14 @@ function NotFound() {
   );
 }
 
-function Page({ route }: { route: Route }) {
+function Page({ route, shop }: { route: Route; shop: Shop | null }) {
   switch (route.name) {
+    case "book":
+      return <BookPage shop={shop} />;
+    case "booking":
+      return <ManagePage key={route.id} id={route.id} shop={shop} />;
+    case "kvkk":
+      return <KvkkPage shop={shop} />;
     case "notFound":
       return <NotFound />;
     default:
@@ -28,6 +43,8 @@ function Page({ route }: { route: Route }) {
 export function App() {
   const { t } = useLang();
   const route = useRoute();
+  const [shop, retryShop] = useLoad(loadShop);
+  const shopData = shop.status === "ready" ? shop.data : null;
   return (
     <>
       <a className="skip-link" href="#main">
@@ -36,12 +53,17 @@ export function App() {
       <div className="shell">
         <header className="topbar">
           <Link to="/" className="wordmark">
-            Randevu
+            {shopData?.name ?? "Randevu"}
           </Link>
           <LangSwitch />
         </header>
         <main id="main" tabIndex={-1}>
-          <Page route={route} />
+          {/* Only the notice cannot do without the shop; other pages report their own errors. */}
+          {route.name === "kvkk" && shop.status === "error" ? (
+            <ErrorNote code={shop.code} onRetry={retryShop} />
+          ) : (
+            <Page route={route} shop={shopData} />
+          )}
         </main>
       </div>
     </>

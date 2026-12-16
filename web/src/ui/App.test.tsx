@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LangProvider } from "../i18n";
+import { BARBERS, BOOKING_ID, SERVICES, SHOP, mockApi } from "../test/api-mock";
 import { App } from "./App";
 
 function renderApp(path: string) {
@@ -13,6 +14,17 @@ function renderApp(path: string) {
   );
 }
 
+beforeEach(() => {
+  mockApi({
+    "GET /api/shop": { status: 200, body: SHOP },
+    "GET /api/services": { status: 200, body: SERVICES },
+    "GET /api/barbers": { status: 200, body: BARBERS },
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe("App", () => {
   it("shows not found and links home without a reload", async () => {
     localStorage.setItem("tv-lang", "en");
@@ -20,12 +32,12 @@ describe("App", () => {
     expect(screen.getByRole("heading", { name: "This page does not exist." })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: "Back to booking" }));
     expect(window.location.pathname).toBe("/");
-    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Which service?" })).toBeInTheDocument();
   });
 
   it("leaves modified clicks to the browser", async () => {
     renderApp("/nope");
-    const link = screen.getByRole("link", { name: "Randevu" });
+    const link = await screen.findByRole("link", { name: "Usta Berber" });
     const user = userEvent.setup();
     await user.keyboard("{Control>}");
     await user.click(link);
@@ -39,5 +51,20 @@ describe("App", () => {
     await userEvent.click(screen.getByRole("button", { name: "EN" }));
     expect(screen.getByRole("button", { name: "EN" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("heading", { name: "This page does not exist." })).toBeInTheDocument();
+  });
+
+  it("routes to the privacy notice and the cancel page", async () => {
+    localStorage.setItem("tv-lang", "en");
+    renderApp("/kvkk");
+    expect(await screen.findByRole("heading", { name: "Personal data" })).toBeInTheDocument();
+    renderApp(`/r/${BOOKING_ID}`);
+    expect(await screen.findByRole("heading", { name: "We could not find this booking." })).toBeInTheDocument();
+  });
+
+  it("offers a retry when the shop cannot be loaded", async () => {
+    mockApi({ "GET /api/shop": { status: 503, body: { error: "unavailable", message: "x" } } });
+    localStorage.setItem("tv-lang", "en");
+    renderApp("/kvkk");
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });

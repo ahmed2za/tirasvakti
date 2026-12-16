@@ -36,6 +36,10 @@ describe("toIcs", () => {
     expect(lines).toContain("DESCRIPTION:Berber: Ahmet\\nTel: 0446 000 00 00");
   });
 
+  it("escapes a backslash before anything else", () => {
+    expect(toIcs({ ...event, title: "a\\b" }).split("\r\n")).toContain("SUMMARY:a\\\\b");
+  });
+
   it("folds lines at 75 octets without splitting a letter", () => {
     const long = toIcs({ ...event, location: "Ğ".repeat(80) });
     const folded = long.split("\r\n");
