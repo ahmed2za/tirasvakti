@@ -122,7 +122,7 @@ describe("the day book", () => {
     await user.click(await screen.findByRole("button", { name: "New entry" }));
     const panel = screen.getByRole("complementary");
     await user.click(within(panel).getByRole("button", { name: "Save" }));
-    expect(within(panel).getByRole("alert")).toHaveTextContent("Please check the fields.");
+    expect(within(panel).getByRole("alert")).toHaveTextContent("Choose a service and enter the name and phone.");
     await user.selectOptions(within(panel).getByLabelText("Service"), "2");
     await user.type(within(panel).getByLabelText("Full name"), "Ayşe Demir");
     await user.type(within(panel).getByLabelText("Phone"), "05550000000");
@@ -255,4 +255,18 @@ it("moves focus to the panel that opens", async () => {
   expect(screen.getByRole("heading", { level: 2, name: "Ali Kaya" })).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "New entry" }));
   expect(screen.getByRole("heading", { level: 2, name: "New entry" })).toHaveFocus();
+});
+
+it("fits a 15-minute entry on one line and names clamped barbers in full", async () => {
+  api({
+    "GET /api/admin/bookings": {
+      status: 200,
+      body: [adminBooking({ start: "2026-12-14T07:00:00Z", end: "2026-12-14T07:15:00Z" }), adminBooking({ id: "b2", barber_id: 2 })],
+    },
+  });
+  renderAdmin();
+  const [short, long] = await screen.findAllByRole("button", { name: /Ali Kaya/ });
+  expect(short).toHaveAttribute("data-size", "short");
+  expect(long).not.toHaveAttribute("data-size");
+  expect(screen.getByRole("heading", { level: 3, name: "Mehmet" })).toHaveAttribute("title", "Mehmet");
 });

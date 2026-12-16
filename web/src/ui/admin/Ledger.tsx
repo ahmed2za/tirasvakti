@@ -42,7 +42,7 @@ export function Ledger({ barbers, services, bookings, window: span, shown, selec
           aria-labelledby={`col-${String(barber.id)}`}
           data-narrow-hidden={String(shown !== barber.id)}
         >
-          <h3 id={`col-${String(barber.id)}`} className="board-name">
+          <h3 id={`col-${String(barber.id)}`} className="board-name" title={barber.name}>
             {barber.name}
           </h3>
           <div className="board-track">
@@ -58,6 +58,7 @@ export function Ledger({ barbers, services, bookings, window: span, shown, selec
                     className={block ? "entry entry-block" : "entry"}
                     style={{ gridRow: `${String(place.start)} / ${String(place.end)}` }}
                     aria-pressed={selected === b.id}
+                    data-size={place.end - place.start === 1 ? "short" : undefined}
                     onClick={() => {
                       onSelect(b.id);
                     }}

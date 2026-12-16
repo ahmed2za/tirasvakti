@@ -6,6 +6,7 @@ export type Route =
   | { name: "kvkk" }
   | { name: "login" }
   | { name: "admin" }
+  | { name: "settings" }
   | { name: "notFound" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,6 +18,7 @@ export function matchRoute(pathname: string): Route {
   if (path === "/kvkk") return { name: "kvkk" };
   if (path === "/admin/login") return { name: "login" };
   if (path === "/admin") return { name: "admin" };
+  if (path === "/admin/settings") return { name: "settings" };
   const id = /^\/r\/([^/]+)$/.exec(path)?.[1];
   if (id !== undefined && UUID.test(id)) return { name: "booking", id };
   return { name: "notFound" };

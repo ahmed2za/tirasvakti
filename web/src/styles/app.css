@@ -309,7 +309,7 @@ textarea {
   padding: 0;
   list-style: none;
   font-size: var(--text-sm);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
 }
 
 .steps li[aria-current="step"] {
@@ -490,7 +490,10 @@ textarea {
 }
 
 .field input,
-.field select {
+.field select,
+input.row-name,
+.row-add > input,
+.week-row input[type="time"] {
   width: 100%;
   min-height: 3rem;
   padding: 0 var(--space-3);
@@ -625,6 +628,7 @@ textarea {
 
 .admin {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
@@ -649,6 +653,7 @@ textarea {
 
 .field-inline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -660,11 +665,14 @@ textarea {
 .field-inline input,
 .field-inline select {
   width: auto;
+  min-width: 0;
+  max-width: 100%;
   min-height: 2.75rem;
 }
 
 .admin-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
@@ -753,8 +761,12 @@ textarea {
 }
 
 .board-hours {
+  position: sticky;
+  left: 0;
+  z-index: 1;
   flex: none;
   width: 3.25rem;
+  background: var(--paper);
 }
 
 .board-corner,
@@ -882,4 +894,202 @@ textarea {
 .narrow-only select {
   flex: 1;
   min-width: 0;
+}
+
+/* Settings: four ruled sections, each row a line in the book. */
+.settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  max-width: 52rem;
+}
+
+.settings-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding-top: var(--space-5);
+  border-top: 2px solid var(--ink);
+}
+
+.settings-block h2 {
+  font-size: var(--text-lg);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.row-name {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row-note {
+  color: var(--ink-soft);
+}
+
+.row-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.row-add > input,
+.row-add > .field {
+  flex: 1 1 12rem;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.mover {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.icon-button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.icon-button:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+  opacity: 0.5;
+}
+
+.service {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.service legend {
+  padding: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+
+.row-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.week {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.week-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.week-day {
+  flex: 0 0 9rem;
+}
+
+.week-row input[type="time"] {
+  width: auto;
+  min-height: 2.75rem;
+}
+
+.week-row input:disabled {
+  color: var(--ink-faint);
+  opacity: 0.6;
+}
+
+.saved {
+  margin: 0;
+}
+
+/* Empty but still in the accessibility tree, and out of the layout. */
+.saved:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.saved {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.clashes {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+}
+
+/* A 15-minute entry has one row of room: time and name on a single line. */
+.entry[data-size="short"] {
+  justify-content: center;
+  padding-block: 0;
+  line-height: 1.15;
+}
+
+.entry[data-size="short"] .entry-name {
+  font-size: var(--text-xs);
+}
+
+.entry[data-size="short"] .entry-meta {
+  display: none;
+}
+
+.admin-tools > .text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }

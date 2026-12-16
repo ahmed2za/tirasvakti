@@ -58,8 +58,10 @@ export function AddForm({ day, barbers, services, barberId, onClose, onSaved }: 
   }
 
   const message =
-    error === "check" || error === "invalid_input"
-      ? t("admin.checkFields")
+    error === "check"
+      ? t("admin.missing")
+      : error === "invalid_input"
+        ? t("admin.checkFields")
       : error === "slot_unavailable"
         ? t("admin.slotTaken")
         : error !== null
@@ -150,7 +152,7 @@ export function AddForm({ day, barbers, services, barberId, onClose, onSaved }: 
             <label htmlFor="add-name">{t("admin.name")}</label>
             <input
               id="add-name"
-              maxLength={80}
+              maxLength={60}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);

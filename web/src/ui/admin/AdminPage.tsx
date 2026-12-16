@@ -5,6 +5,7 @@ import { ledgerWindow } from "../../domain/ledger";
 import { addDays, formatDate, formatTime, istanbulDate } from "../../domain/time";
 import { useLang } from "../../i18n";
 import { navigate } from "../../router";
+import { Link } from "../Link";
 import { ErrorNote, Loading } from "../states";
 import { useLoad } from "../useLoad";
 import { AddForm } from "./AddForm";
@@ -81,6 +82,9 @@ export function AdminPage() {
         >
           {t("admin.add")}
         </button>
+        <Link to="/admin/settings" className="text-button">
+          {t("settings.link")}
+        </Link>
         <button
           type="button"
           className="text-button"

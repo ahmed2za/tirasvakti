@@ -59,3 +59,21 @@ export interface AdminBooking {
   customer_phone: string | null;
   note: string | null;
 }
+
+export interface ClosedDay {
+  day: string;
+  note: string | null;
+}
+
+export interface DayHours {
+  weekday: number;
+  opens_at: string;
+  closes_at: string;
+}
+
+export interface Clash {
+  id: string;
+  barber_id: number;
+  start: string;
+  end: string;
+}

@@ -2,6 +2,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** The parsed error body; a 409 conflicting_bookings carries the clashing bookings here. */
+    readonly body?: unknown,
   ) {
     super(`${String(status)} ${code}`);
     this.name = "ApiError";
@@ -26,7 +28,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   const text = await response.text();
   if (!response.ok) {
-    throw new ApiError(response.status, errorCode(text) ?? `http_${String(response.status)}`);
+    throw new ApiError(response.status, errorCode(text) ?? `http_${String(response.status)}`, parse(text));
   }
   return (text === "" ? undefined : JSON.parse(text)) as T;
 }
@@ -51,3 +53,11 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
   del: <T>(path: string) => request<T>("DELETE", path),
 };
+
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}

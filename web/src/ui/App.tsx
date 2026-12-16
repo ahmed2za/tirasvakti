@@ -5,6 +5,7 @@ import { useRoute } from "../router";
 import type { Route } from "../router";
 import { AdminPage } from "./admin/AdminPage";
 import { LoginPage } from "./admin/LoginPage";
+import { SettingsPage } from "./admin/SettingsPage";
 import { BookPage } from "./book/BookPage";
 import { KvkkPage } from "./KvkkPage";
 import { LangSwitch } from "./LangSwitch";
@@ -39,6 +40,8 @@ function Page({ route, shop }: { route: Route; shop: Shop | null }) {
       return <LoginPage />;
     case "admin":
       return <AdminPage />;
+    case "settings":
+      return <SettingsPage />;
     case "notFound":
       return <NotFound />;
   }

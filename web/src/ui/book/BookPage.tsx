@@ -306,7 +306,7 @@ function DetailsStep({ state, go, headingRef, service, barbers }: StepProps & { 
             id="name"
             name="name"
             autoComplete="name"
-            maxLength={80}
+            maxLength={60}
             value={state.name}
             aria-invalid={missing && state.name.trim() === ""}
             onChange={(e) => {
