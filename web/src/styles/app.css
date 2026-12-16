@@ -1055,7 +1055,8 @@ input.row-name,
 }
 
 /* Empty but still in the accessibility tree, and out of the layout. */
-.saved:empty {
+.saved:empty,
+.live:empty {
   position: absolute;
   width: 1px;
   height: 1px;

@@ -5,12 +5,13 @@ import type { Availability, Barber, Created, Service, Shop } from "../../api/typ
 import { bookingReducer, initialBooking } from "../../domain/booking";
 import type { BookingAction, BookingState, Step } from "../../domain/booking";
 import { formatPrice } from "../../domain/money";
-import { dayParts, formatDate, formatTime, next14Days } from "../../domain/time";
+import { addDays, dayParts, formatDate, formatTime } from "../../domain/time";
 import { useLang } from "../../i18n";
 import type { MessageKey } from "../../i18n/tr";
 import { ErrorNote, Loading, errorKey } from "../states";
 import { Summary } from "../Summary";
 import { codeOf, useLoad } from "../useLoad";
+import { useToday } from "../useToday";
 import { Receipt } from "./Receipt";
 
 const loadCatalog = () =>
@@ -32,8 +33,11 @@ interface StepProps {
 export function BookPage({ shop }: { shop: Shop | null }) {
   const { t } = useLang();
   const [catalog, retry] = useLoad(loadCatalog);
-  const days = useMemo(() => next14Days(new Date()), []);
-  const [state, dispatch] = useReducer(bookingReducer, days[0] ?? "", initialBooking);
+  const today = useToday();
+  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(today, i)), [today]);
+  const [booking, dispatch] = useReducer(bookingReducer, today, initialBooking);
+  // A day that has passed since the page opened falls back to today.
+  const state = days.includes(booking.day) ? booking : { ...booking, day: today };
   const headingRef = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -42,9 +46,11 @@ export function BookPage({ shop }: { shop: Shop | null }) {
     moved.current = true;
     dispatch(action);
   }, []);
+  // Also after the catalog reloads, which unmounts the heading.
+  const ready = catalog.status === "ready";
   useEffect(() => {
-    if (moved.current) headingRef.current?.focus();
-  }, [state.step]);
+    if (moved.current && ready) headingRef.current?.focus();
+  }, [state.step, ready]);
 
   const head = shop && (
     <header className="book-head">
@@ -80,7 +86,7 @@ export function BookPage({ shop }: { shop: Shop | null }) {
       {state.step === "barber" && <BarberStep {...props} barbers={barbers} />}
       {state.step === "time" && service && <TimeStep {...props} days={days} />}
       {state.step === "details" && service && (
-        <DetailsStep {...props} service={service} barbers={barbers} />
+        <DetailsStep {...props} onGone={retry} service={service} barbers={barbers} />
       )}
       {state.step === "done" && state.result && service && (
         <Receipt
@@ -121,11 +127,16 @@ function BackButton({ go }: { go: Dispatch<BookingAction> }) {
   );
 }
 
-function ServiceStep({ go, headingRef, services }: StepProps & { services: Service[] }) {
+function ServiceStep({ state, go, headingRef, services }: StepProps & { services: Service[] }) {
   const { t, lang } = useLang();
   return (
     <section className="step">
       <StepHeading headingRef={headingRef}>{t("service.heading")}</StepHeading>
+      {state.gone && (
+        <p role="alert" className="alert">
+          {t("service.gone")}
+        </p>
+      )}
       {services.length === 0 ? (
         <p className="empty">{t("service.empty")}</p>
       ) : (
@@ -246,7 +257,14 @@ function TimeStep({ state, go, headingRef, days }: StepProps & { days: string[] 
   );
 }
 
-function DetailsStep({ state, go, headingRef, service, barbers }: StepProps & { service: Service; barbers: Barber[] }) {
+function DetailsStep({
+  state,
+  go,
+  headingRef,
+  service,
+  barbers,
+  onGone,
+}: StepProps & { service: Service; barbers: Barber[]; onGone: () => void }) {
   const { t, lang } = useLang();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -275,7 +293,10 @@ function DetailsStep({ state, go, headingRef, service, barbers }: StepProps & { 
     } catch (caught) {
       const code = codeOf(caught);
       if (code === "slot_unavailable") go({ type: "conflict" });
-      else setError(code);
+      else if (code === "not_found") {
+        go({ type: "gone" });
+        onGone();
+      } else setError(code);
     } finally {
       setSending(false);
     }

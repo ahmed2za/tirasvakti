@@ -85,3 +85,26 @@ describe("booking flow", () => {
     expect(state).toEqual({ ...initialBooking("2026-12-16"), refresh: state.refresh });
   });
 });
+
+describe("review follow-ups", () => {
+  it("drops the taken-slot alert when another day is picked", () => {
+    const lost = bookingReducer({ ...initialBooking("2026-12-14"), step: "details" }, { type: "conflict" });
+    expect(bookingReducer(lost, { type: "pickDay", day: "2026-12-15" }).conflict).toBe(false);
+  });
+
+  it("sends the customer back to pick again when the service or barber is gone, keeping the details", () => {
+    const filled: BookingState = {
+      ...initialBooking("2026-12-14"),
+      step: "details",
+      serviceId: 1,
+      barberId: 2,
+      start: "2026-12-14T08:00:00Z",
+      name: "Ali",
+      phone: "05551112233",
+    };
+    const gone = bookingReducer(filled, { type: "gone" });
+    expect(gone).toMatchObject({ step: "service", serviceId: null, barberId: null, start: null, gone: true });
+    expect(gone).toMatchObject({ name: "Ali", phone: "05551112233" });
+    expect(bookingReducer(gone, { type: "pickService", serviceId: 1 }).gone).toBe(false);
+  });
+});

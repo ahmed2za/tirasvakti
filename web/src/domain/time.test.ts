@@ -10,6 +10,10 @@ afterAll(() => {
 });
 
 describe("Istanbul time on a device in New York", () => {
+  it("really runs in New York", () => {
+    expect(new Date("2026-12-14T07:30:00Z").getHours()).toBe(2);
+  });
+
   it("formats the hour in Istanbul", () => {
     expect(formatTime("2026-12-14T07:30:00Z", "tr")).toBe("10:30");
     expect(formatTime("2026-12-14T07:30:00+00:00", "en")).toBe("10:30");

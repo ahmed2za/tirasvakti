@@ -16,6 +16,7 @@ export const en: Record<MessageKey, string> = {
   "step.label": "Steps",
 
   "service.heading": "Which service?",
+  "service.gone": "That service or barber is no longer available. Please choose again.",
   "service.empty": "Booking is not available right now. Please call the shop.",
   "service.duration": "{min} min",
   "barber.heading": "Choose your barber",
@@ -43,6 +44,7 @@ export const en: Record<MessageKey, string> = {
   "summary.time": "Time",
   "summary.price": "Price",
 
+  "receipt.copyFailed": "Copying did not work. Select the link above and copy it.",
   "receipt.title": "You're booked",
   "receipt.calendar": "Add to calendar",
   "receipt.cancelLink": "Cancel link",

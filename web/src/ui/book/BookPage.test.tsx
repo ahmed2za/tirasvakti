@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LangProvider } from "../../i18n";
@@ -222,4 +222,51 @@ it("explains a rejected name or phone in those words", async () => {
   await user.type(screen.getByLabelText("Mobile phone"), "123");
   await user.click(screen.getByRole("button", { name: "Confirm booking" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Please check your name and phone number.");
+});
+
+describe("review follow-ups", () => {
+  it("starts again from the service when the shop removed the choice meanwhile", async () => {
+    const { calls } = api({ "POST /api/bookings": { status: 404, body: { error: "not_found", message: "x" } } });
+    const user = userEvent.setup();
+    renderPage();
+    await toDetails(user);
+    await user.type(screen.getByLabelText("Full name"), "Ali Kaya");
+    await user.type(screen.getByLabelText("Mobile phone"), "05551112233");
+    await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+    expect(await screen.findByRole("heading", { name: "Which service?" })).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("no longer available");
+    expect(calls.filter((c) => c.url.pathname === "/api/services")).toHaveLength(2);
+  });
+
+  it("moves the 14 days on after midnight when the tab comes back", async () => {
+    vi.setSystemTime(new Date("2026-12-14T20:50:00Z"));
+    const { calls } = api();
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /Haircut/ }));
+    await user.click(screen.getByRole("button", { name: /No preference/ }));
+    expect(screen.getByRole("button", { name: "Monday, 14 December 2026" })).toHaveAttribute("aria-pressed", "true");
+    vi.setSystemTime(new Date("2026-12-14T21:10:00Z"));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.queryByRole("button", { name: "Monday, 14 December 2026" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tuesday, 15 December 2026" })).toHaveAttribute("aria-pressed", "true");
+    await vi.waitFor(() => {
+      expect(calls.at(-1)?.url.searchParams.get("date")).toBe("2026-12-15");
+    });
+  });
+
+  it("tells the customer when copying the link did not work", async () => {
+    api();
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new DOMException("denied", "NotAllowedError"));
+    renderPage();
+    await toDetails(user);
+    await user.type(screen.getByLabelText("Full name"), "Ali Kaya");
+    await user.type(screen.getByLabelText("Mobile phone"), "05551112233");
+    await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+    await user.click(await screen.findByRole("button", { name: "Copy link" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Copying did not work. Select the link above and copy it.");
+  });
 });

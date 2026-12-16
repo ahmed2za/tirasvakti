@@ -298,3 +298,47 @@ it("lets a new shop set hours for its first barber without a reload", async () =
   expect(await within(hours).findByRole("checkbox", { name: "Open on Monday" })).toBeChecked();
   expect(calls.some((c) => c.url.pathname.includes("undefined"))).toBe(false);
 });
+
+describe("settings review follow-ups", () => {
+  it("shows the server's order again when a move fails halfway", async () => {
+    let listed = 0;
+    api({
+      "GET /api/admin/barbers": () => {
+        listed += 1;
+        // The second list stands for whatever the server holds after the half-done move.
+        return {
+          status: 200,
+          body: listed === 1 ? ADMIN_BARBERS : [{ ...ADMIN_BARBERS[0], position: 1 }, { ...ADMIN_BARBERS[1], position: 0 }, ADMIN_BARBERS[2]],
+        };
+      },
+      "PATCH /api/admin/barbers/1": (body) => ({ status: 200, body: { ...ADMIN_BARBERS[0], ...(body as object) } }),
+      "PATCH /api/admin/barbers/2": { status: 500, body: { error: "internal_error", message: "x" } },
+    });
+    const user = userEvent.setup();
+    renderSettings();
+    const barbers = await screen.findByRole("region", { name: "Barbers" });
+    await user.click(within(barbers).getByRole("button", { name: "Move Ahmet down" }));
+    expect(await within(barbers).findByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(listed).toBe(2);
+    const names = within(barbers).getAllByRole("textbox", { name: /^Name of / });
+    expect(names.map((n) => (n as HTMLInputElement).value)).toEqual(["Mehmet", "Ahmet", "Eski"]);
+  });
+
+  it("keeps a typed price when the same service is switched off", async () => {
+    api({
+      "PATCH /api/admin/services/1": (body) => ({ status: 200, body: { ...ADMIN_SERVICES[0], ...(body as object) } }),
+    });
+    const user = userEvent.setup();
+    renderSettings();
+    const services = await screen.findByRole("region", { name: "Services" });
+    const haircut = within(services).getByRole("group", { name: "Haircut" });
+    const price = within(haircut).getByRole("spinbutton", { name: "Price (TL)" });
+    await user.clear(price);
+    await user.type(price, "275");
+    await user.click(within(haircut).getByRole("checkbox", { name: "Haircut is offered" }));
+    await vi.waitFor(() => {
+      expect(within(services).getByRole("checkbox", { name: "Haircut is offered" })).not.toBeChecked();
+    });
+    expect(within(within(services).getByRole("group", { name: "Haircut" })).getByRole("spinbutton", { name: "Price (TL)" })).toHaveValue(275);
+  });
+});

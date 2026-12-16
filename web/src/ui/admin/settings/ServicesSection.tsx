@@ -5,7 +5,7 @@ import type { AdminBarber, AdminService } from "../../../api/types";
 import { useLang } from "../../../i18n";
 import { Mover } from "./BarbersSection";
 import { Feedback } from "./Feedback";
-import { replaced, swap } from "./order";
+import { move, replaced } from "./order";
 import { useAction } from "./useAction";
 
 const LENGTHS = Array.from({ length: 16 }, (_, i) => (i + 1) * 15);
@@ -61,7 +61,8 @@ export function ServicesSection({ services, barbers, onChange }: Props) {
         const name = lang === "tr" ? service.name_tr : service.name_en;
         return (
           <ServiceForm
-            key={JSON.stringify(service)}
+            // Keyed by id so typed but unsaved edits survive other changes to this service.
+            key={service.id}
             legend={name}
             initial={{
               name_tr: service.name_tr,
@@ -83,9 +84,7 @@ export function ServicesSection({ services, barbers, onChange }: Props) {
               last={index === services.length - 1}
               busy={busy}
               onMove={(step) =>
-                void run(async () => {
-                  onChange(await swap(services, index, index + step, "/api/admin/services"));
-                })
+                void run(() => move(services, index, index + step, "/api/admin/services", onChange))
               }
             />
             <label className="check">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Ref } from "react";
 import type { Barber, Created, Service, Shop } from "../../api/types";
 import { toIcs } from "../../domain/ics";
@@ -18,7 +18,8 @@ interface Props {
 
 export function Receipt({ result, service, barber, shop, headingRef, onAgain }: Props) {
   const { t, lang } = useLang();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
+  const url = useRef<HTMLParagraphElement>(null);
   const { booking, cancel_token: token } = result;
   // The token stays in the fragment, so it never reaches a server log.
   const link = `${window.location.origin}/r/${booking.id}#${token}`;
@@ -34,8 +35,17 @@ export function Receipt({ result, service, barber, shop, headingRef, onAgain }: 
   });
 
   async function copy() {
-    await navigator.clipboard.writeText(link);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied("yes");
+    } catch {
+      // Permission denied or no clipboard (some in-app browsers): select it for a manual copy.
+      const range = document.createRange();
+      if (url.current) range.selectNodeContents(url.current);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      setCopied("failed");
+    }
   }
 
   return (
@@ -74,7 +84,9 @@ export function Receipt({ result, service, barber, shop, headingRef, onAgain }: 
       </div>
       <div className="cancel-link">
         <h3>{t("receipt.cancelLink")}</h3>
-        <p className="cancel-url">{link}</p>
+        <p className="cancel-url" ref={url}>
+          {link}
+        </p>
         <button
           type="button"
           className="button button-quiet"
@@ -82,8 +94,11 @@ export function Receipt({ result, service, barber, shop, headingRef, onAgain }: 
             void copy();
           }}
         >
-          {copied ? t("receipt.copied") : t("receipt.copy")}
+          {copied === "yes" ? t("receipt.copied") : t("receipt.copy")}
         </button>
+        <p role="status" className="hint live">
+          {copied === "failed" ? t("receipt.copyFailed") : ""}
+        </p>
         <p className="hint">{t("receipt.keep")}</p>
       </div>
       <button type="button" className="text-button" onClick={onAgain}>

@@ -4,7 +4,7 @@ import { api } from "../../../api/client";
 import type { AdminBarber } from "../../../api/types";
 import { useLang } from "../../../i18n";
 import { Feedback } from "./Feedback";
-import { replaced, swap } from "./order";
+import { move as moveItem, replaced } from "./order";
 import { useAction } from "./useAction";
 
 interface Props {
@@ -35,9 +35,7 @@ export function BarbersSection({ barbers, onChange }: Props) {
     });
 
   const move = (from: number, to: number) =>
-    run(async () => {
-      onChange(await swap(barbers, from, to, "/api/admin/barbers"));
-    });
+    run(() => moveItem(barbers, from, to, "/api/admin/barbers", onChange));
 
   return (
     <section className="settings-block" aria-labelledby="set-barbers">

@@ -71,7 +71,12 @@ export function clock(minutes: number): string {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
-/** shortcut: Türkiye has kept UTC+3 all year since 2016; use a tz library if that ever changes. */
+/** A shop wall-clock time as an ISO string with Istanbul's offset on that day. */
 export function istanbulIso(day: string, minutes: number): string {
-  return `${day}T${clock(minutes)}:00+03:00`;
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: SHOP_TZ, timeZoneName: "longOffset" })
+    .formatToParts(new Date(`${day}T12:00:00Z`))
+    .find((p) => p.type === "timeZoneName")?.value;
+  // "GMT+03:00"; plain "GMT" means a zero offset.
+  const offset = name === undefined || name === "GMT" ? "+00:00" : name.slice(3);
+  return `${day}T${clock(minutes)}:00${offset}`;
 }

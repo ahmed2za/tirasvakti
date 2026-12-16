@@ -14,6 +14,7 @@ export const tr = {
   "step.label": "Adımlar",
 
   "service.heading": "Hangi hizmet?",
+  "service.gone": "Bu hizmet ya da berber artık yok. Lütfen yeniden seçin.",
   "service.empty": "Şu anda randevu alınamıyor. Lütfen dükkânı arayın.",
   "service.duration": "{min} dk",
   "barber.heading": "Berberinizi seçin",
@@ -41,6 +42,7 @@ export const tr = {
   "summary.time": "Saat",
   "summary.price": "Ücret",
 
+  "receipt.copyFailed": "Kopyalanamadı. Yukarıdaki bağlantıyı seçip kopyalayın.",
   "receipt.title": "Randevunuz alındı",
   "receipt.calendar": "Takvime ekle",
   "receipt.cancelLink": "İptal bağlantısı",

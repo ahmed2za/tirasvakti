@@ -13,6 +13,8 @@ export interface BookingState {
   phone: string;
   /** The last try lost its slot to someone else. */
   conflict: boolean;
+  /** The chosen service or barber disappeared before the booking was saved. */
+  gone: boolean;
   /** Bumped to make the time step load the slots again. */
   refresh: number;
   result: Created | null;
@@ -27,6 +29,7 @@ export type BookingAction =
   | { type: "back" }
   | { type: "submitted"; result: Created }
   | { type: "conflict" }
+  | { type: "gone" }
   | { type: "reset" };
 
 const PREVIOUS: Record<Step, Step> = {
@@ -47,6 +50,7 @@ export function initialBooking(day: string): BookingState {
     name: "",
     phone: "",
     conflict: false,
+    gone: false,
     refresh: 0,
     result: null,
   };
@@ -55,11 +59,11 @@ export function initialBooking(day: string): BookingState {
 export function bookingReducer(state: BookingState, action: BookingAction): BookingState {
   switch (action.type) {
     case "pickService":
-      return { ...state, serviceId: action.serviceId, start: null, step: "barber" };
+      return { ...state, serviceId: action.serviceId, start: null, gone: false, step: "barber" };
     case "pickBarber":
       return { ...state, barberId: action.barberId, start: null, step: "time" };
     case "pickDay":
-      return { ...state, day: action.day, start: null };
+      return { ...state, day: action.day, start: null, conflict: false };
     case "pickTime":
       return { ...state, start: action.start, conflict: false, step: "details" };
     case "edit":
@@ -70,6 +74,8 @@ export function bookingReducer(state: BookingState, action: BookingAction): Book
       return { ...state, result: action.result, step: "done" };
     case "conflict":
       return { ...state, start: null, conflict: true, refresh: state.refresh + 1, step: "time" };
+    case "gone":
+      return { ...state, serviceId: null, barberId: null, start: null, conflict: false, gone: true, step: "service" };
     case "reset":
       return { ...initialBooking(state.day), refresh: state.refresh };
   }

@@ -68,3 +68,16 @@ describe("App", () => {
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });
+
+it("skips to the content without touching the cancel token in the address", async () => {
+  mockApi({
+    "GET /api/shop": { status: 200, body: SHOP },
+    "GET /api/services": { status: 200, body: SERVICES },
+    "GET /api/barbers": { status: 200, body: BARBERS },
+  });
+  const user = userEvent.setup();
+  renderApp(`/r/${BOOKING_ID}#secret-token`);
+  await user.click(screen.getByRole("link", { name: /İçeriğe geç|Skip to content/ }));
+  expect(window.location.hash).toBe("#secret-token");
+  expect(screen.getByRole("main")).toHaveFocus();
+});

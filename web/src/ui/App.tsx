@@ -54,7 +54,15 @@ export function App() {
   const shopData = shop.status === "ready" ? shop.data : null;
   return (
     <>
-      <a className="skip-link" href="#main">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          // Following "#main" would replace the fragment, and on /r/{id} that is the cancel token.
+          event.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
         {t("nav.skip")}
       </a>
       <div className="shell">

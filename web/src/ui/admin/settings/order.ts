@@ -25,3 +25,20 @@ export async function swap<T extends Placed>(items: T[], from: number, to: numbe
 export function replaced<T extends Placed>(items: T[], item: T): T[] {
   return items.map((x) => (x.id === item.id ? item : x));
 }
+
+/** Swaps two neighbours; on failure shows the server's order again, then reports the error. */
+export async function move<T extends Placed>(
+  items: T[],
+  from: number,
+  to: number,
+  path: string,
+  onChange: (next: T[]) => void,
+): Promise<void> {
+  try {
+    onChange(await swap(items, from, to, path));
+  } catch (error) {
+    const fresh = await api.get<T[]>(path).catch(() => null);
+    if (fresh !== null) onChange(byPosition(fresh));
+    throw error;
+  }
+}
