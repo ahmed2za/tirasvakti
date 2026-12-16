@@ -33,6 +33,18 @@ The app reads its settings from the environment (`DATABASE_URL`, `SHOP_NAME`, `S
 
 Checks: `uv run ruff check .`, `uv run mypy`, `uv run pytest`. Integration tests run against PostgreSQL when `TEST_DATABASE_URL` is set and are skipped otherwise.
 
+## Running the web app
+
+The web app lives in `web/` (React, TypeScript, Vite). With the API running on port 8000:
+
+```sh
+cd web
+npm ci
+npm run dev
+```
+
+Vite serves it on http://127.0.0.1:5173 and forwards `/api` to the backend. `npm test` runs the tests with coverage, and `npm run lint` and `npm run typecheck` run the static checks.
+
 ## API
 
 | Method | Path | |

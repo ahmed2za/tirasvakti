@@ -1,0 +1,47 @@
+/* Randevu Defteri: the paper appointment book on the counter. */
+:root {
+  --paper: oklch(96.6% 0.017 86);
+  --paper-deep: oklch(93.4% 0.024 84);
+  --paper-edge: oklch(88.5% 0.028 82);
+  --line: oklch(86% 0.025 252);
+  --ink: oklch(26% 0.055 262);
+  --ink-soft: oklch(43% 0.045 262);
+  --ink-faint: oklch(58% 0.03 262);
+  --accent: oklch(37% 0.115 262);
+  --accent-strong: oklch(31% 0.115 262);
+  --accent-wash: oklch(90.5% 0.035 255);
+  --margin: oklch(57% 0.165 27);
+  --danger: oklch(47% 0.16 27);
+  --danger-wash: oklch(93% 0.035 30);
+  --ok: oklch(44% 0.09 152);
+
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-text: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.3125rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.375rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius: 3px;
+  --rule-gap: 2rem;
+  --margin-x: 1.25rem;
+  --shadow-sheet: 0 1px 2px oklch(26% 0.05 262 / 0.08), 0 8px 24px -12px oklch(26% 0.05 262 / 0.25);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --margin-x: 4.5rem;
+  }
+}
