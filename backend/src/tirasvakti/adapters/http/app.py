@@ -130,7 +130,7 @@ def create_app(
 
     @app.get("/api/shop")
     def shop_info() -> ShopOut:
-        return ShopOut(name=shop.name, address=shop.address, phone=shop.phone)
+        return ShopOut(name=shop.name, address=shop.address, phone=shop.phone, demo=shop.demo)
 
     @app.get("/api/services")
     def list_services() -> list[ServiceOut]:

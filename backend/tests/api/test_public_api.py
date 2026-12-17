@@ -35,6 +35,7 @@ def test_shop_info(client: TestClient) -> None:
         "name": "Usta Berber",
         "address": "Fevzipaşa Cd. 12, Erzincan",
         "phone": "+904460000000",
+        "demo": False,
     }
 
 

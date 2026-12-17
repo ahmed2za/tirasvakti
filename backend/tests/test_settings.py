@@ -42,3 +42,12 @@ def test_missing_shop_setting_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.delenv("SHOP_NAME")
     with pytest.raises(RuntimeError, match="SHOP_NAME"):
         load_settings()
+
+
+def test_demo_is_off_unless_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key, value in SHOP_ENV.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("DEMO", raising=False)
+    assert load_settings().shop.demo is False
+    monkeypatch.setenv("DEMO", "true")
+    assert load_settings().shop.demo is True

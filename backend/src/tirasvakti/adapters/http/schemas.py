@@ -26,6 +26,7 @@ class ShopOut(BaseModel):
     name: str
     address: str
     phone: str
+    demo: bool
 
 
 class ServiceOut(BaseModel):
