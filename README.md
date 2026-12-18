@@ -36,6 +36,8 @@ Customer names and phone numbers are erased 30 days after the appointment, as KV
 docker compose exec api python -m tirasvakti.cli purge-personal-data
 ```
 
+To put it on a server with https, see [docs/deploy.md](docs/deploy.md).
+
 ## How it is built
 
 Three containers. PostgreSQL 18 holds the data. The api is Python 3.14 with FastAPI and SQLAlchemy Core, served by uvicorn as one process. nginx serves the React app and passes `/api` through. Both of our images run as a non-root user and have a healthcheck.
