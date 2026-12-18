@@ -64,10 +64,11 @@ export const en: Record<MessageKey, string> = {
   "manage.call": "Call the shop: {phone}",
 
   "kvkk.title": "Personal data",
-  "kvkk.what": "{shop} records your name and mobile number to take your booking. They are used only to manage the appointment and to reach you if needed.",
-  "kvkk.keep": "Your details are not shared with anyone and are not used for advertising. Your name and phone are deleted automatically 30 days after the appointment; only the time and service remain.",
+  "kvkk.what": "The data controller, {shop} ({address}), takes your name and mobile number through the form on this site to make your booking. They are used only to manage the appointment and to reach you if needed.",
+  "kvkk.basis": "The legal basis is making and carrying out the booking (Turkish Law No. 6698, Article 5/2-c), so no separate consent is asked for.",
+  "kvkk.keep": "Your details are not used for advertising or passed to anyone else; they are stored only with the service that hosts this site. Your name and phone are deleted automatically 30 days after the appointment and stay in the daily backups for at most 7 more days. Only the time and service remain. To stop abuse, your IP address is kept for a short time in the server logs.",
   "kvkk.noAccount": "You do not need an account. This site uses no cookies or trackers; your language choice is stored only in your own browser.",
-  "kvkk.rights": "To use your rights under Article 11 of Turkish Law No. 6698 (to see your data, or ask for it to be corrected or deleted), call the shop:",
+  "kvkk.rights": "To use your rights under Article 11 of Law No. 6698 (to see your data, or ask for it to be corrected or deleted), apply in writing to the address above. For questions, call the shop:",
 
   "login.title": "Owner sign-in",
   "login.email": "Email",

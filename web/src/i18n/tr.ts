@@ -62,10 +62,11 @@ export const tr = {
   "manage.call": "Dükkânı arayın: {phone}",
 
   "kvkk.title": "Kişisel verilerin korunması",
-  "kvkk.what": "{shop}, randevunuzu alabilmek için adınızı ve cep telefonu numaranızı kaydeder. Bu bilgiler yalnızca randevunuzu yönetmek ve gerektiğinde size ulaşmak için kullanılır.",
-  "kvkk.keep": "Bilgileriniz kimseyle paylaşılmaz ve reklam için kullanılmaz. Randevu saatinden 30 gün sonra adınız ve telefonunuz kendiliğinden silinir; geriye yalnızca saat ve hizmet bilgisi kalır.",
+  "kvkk.what": "Veri sorumlusu {shop} ({address}), randevunuzu alabilmek için bu sitedeki form aracılığıyla adınızı ve cep telefonu numaranızı alır. Bu bilgiler yalnızca randevunuzu yönetmek ve gerektiğinde size ulaşmak için kullanılır.",
+  "kvkk.basis": "Hukuki sebep, randevu sözleşmesinin kurulması ve yerine getirilmesidir (6698 sayılı Kanun m. 5/2-c). Bu yüzden ayrıca açık rıza istenmez.",
+  "kvkk.keep": "Bilgileriniz reklam için kullanılmaz ve başkasına aktarılmaz; yalnızca siteyi barındıran sunucu hizmetinde saklanır. Randevu saatinden 30 gün sonra adınız ve telefonunuz kendiliğinden silinir; günlük yedeklerde en fazla 7 gün daha kalır. Geriye yalnızca saat ve hizmet bilgisi kalır. Kötüye kullanımı önlemek için IP adresiniz sunucu kayıtlarında kısa bir süre tutulur.",
   "kvkk.noAccount": "Hesap açmanız gerekmez. Bu site çerez ya da takip aracı kullanmaz; dil seçiminiz yalnızca kendi tarayıcınızda saklanır.",
-  "kvkk.rights": "6698 sayılı Kişisel Verilerin Korunması Kanunu'nun 11. maddesindeki haklarınızı (verilerinizi öğrenmek, düzeltilmesini ya da silinmesini istemek) kullanmak için dükkânı arayabilirsiniz:",
+  "kvkk.rights": "6698 sayılı Kanun'un 11. maddesindeki haklarınızı (verilerinizi öğrenmek, düzeltilmesini ya da silinmesini istemek) kullanmak için yukarıdaki adrese yazılı olarak başvurabilirsiniz. Sorularınız için dükkânı arayabilirsiniz:",
 
   "login.title": "Yönetim girişi",
   "login.email": "E-posta",

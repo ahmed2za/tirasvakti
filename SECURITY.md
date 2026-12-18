@@ -12,7 +12,7 @@ The owner signs in with an email and a password of at least 12 characters, hashe
 
 Rate limits: 5 failed logins per IP address in 15 minutes, and 10 bookings per IP address per hour. On top of that, one phone number can make one online booking per day, and the database enforces it.
 
-Personal data stays out of places it does not need to be. Public API responses never contain a customer's name or phone number, the JSON logs leave them out, and SQLAlchemy is set to hide query parameters in error messages. `purge-personal-data` erases names and phone numbers 30 days after the appointment.
+Personal data stays out of places it does not need to be. Public API responses never contain a customer's name or phone number, the JSON logs leave them out, and SQLAlchemy is set to hide query parameters in error messages. `purge-personal-data` erases names and phone numbers 30 days after the appointment. The daily backups made by `deploy/daily.sh` are kept for 7 days, so an erased name can live on in a backup for up to a week. On the server, the nginx access log (visitors' IP addresses) is capped at two 5 MB files.
 
 nginx sends a strict Content-Security-Policy (`default-src 'self'`, no framing), `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
 

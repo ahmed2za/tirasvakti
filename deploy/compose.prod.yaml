@@ -1,7 +1,14 @@
 # Server overrides: pull the images CI built and put Caddy (https) in front.
 # docker compose -f compose.yaml -f deploy/compose.prod.yaml up -d
+# The nginx access log holds visitors' IP addresses: keep it small (see the privacy notice).
+x-logging: &logging
+  options:
+    max-size: 5m
+    max-file: "2"
+
 services:
   api:
+    logging: *logging
     build: !reset null
     image: ghcr.io/ahmed2za/tirasvakti-api:${TAG:-latest}
 
@@ -9,6 +16,7 @@ services:
     build: !reset null
     image: ghcr.io/ahmed2za/tirasvakti-web:${TAG:-latest}
     ports: !reset []
+    logging: *logging
 
   caddy:
     image: caddy:2-alpine

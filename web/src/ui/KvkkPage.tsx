@@ -9,7 +9,8 @@ export function KvkkPage({ shop }: { shop: Shop | null }) {
   return (
     <article className="prose">
       <h1>{t("kvkk.title")}</h1>
-      <p>{t("kvkk.what", { shop: shop.name })}</p>
+      <p>{t("kvkk.what", { shop: shop.name, address: shop.address })}</p>
+      <p>{t("kvkk.basis")}</p>
       <p>{t("kvkk.keep")}</p>
       <p>{t("kvkk.noAccount")}</p>
       <p>
