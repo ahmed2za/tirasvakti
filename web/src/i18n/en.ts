@@ -154,5 +154,8 @@ export const en: Record<MessageKey, string> = {
   "error.daily_limit": "This phone number already has a booking on that day.",
   "error.invalid_input": "Some of the information is not valid. Please check it and try again.",
   "error.rate_limited": "Too many attempts. Please try again in a moment.",
+  "demo.note": "This is a demo. Data resets every night, so do not enter a real name or phone.",
+  "demo.try": "Try the owner screens",
+  "demo.login": "Demo account: demo@example.com, password: usta-berber-demo",
   "error.cancel_window_closed": "It is less than 2 hours to your appointment, so it can no longer be cancelled online. Please call the shop.",
 };

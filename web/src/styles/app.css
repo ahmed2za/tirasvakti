@@ -150,6 +150,13 @@ textarea {
   color: var(--paper);
 }
 
+.demo-note {
+  margin: calc(var(--space-6) * -1) 0 var(--space-6);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
 .notice {
   display: grid;
   gap: var(--space-4);

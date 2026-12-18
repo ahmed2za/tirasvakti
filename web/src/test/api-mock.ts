@@ -31,7 +31,7 @@ export function mockApi(routes: Record<string, Route>) {
   return { calls, fetchMock };
 }
 
-export const SHOP = { name: "Usta Berber", address: "Cumhuriyet Cad. 12, Erzincan", phone: "0446 000 00 00" };
+export const SHOP = { name: "Usta Berber", address: "Cumhuriyet Cad. 12, Erzincan", phone: "0446 000 00 00", demo: false };
 export const SERVICES = [
   { id: 1, name_tr: "Saç kesimi", name_en: "Haircut", duration_min: 30, price_try: 250 },
   { id: 2, name_tr: "Sakal", name_en: "Beard trim", duration_min: 15, price_try: 150 },

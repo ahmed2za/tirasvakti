@@ -2,6 +2,7 @@ export interface Shop {
   name: string;
   address: string;
   phone: string;
+  demo: boolean;
 }
 
 export interface Service {

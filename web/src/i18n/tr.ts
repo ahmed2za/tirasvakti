@@ -152,6 +152,10 @@ export const tr = {
   "error.daily_limit": "Bu telefon numarasıyla o gün için zaten bir randevu var.",
   "error.invalid_input": "Bilgilerden biri geçersiz. Kontrol edip tekrar deneyin.",
   "error.rate_limited": "Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.",
+  "demo.note": "Bu bir deneme sitesidir. Veriler her gece silinir, bu yüzden gerçek bir ad veya telefon girmeyin.",
+  "demo.try": "Dükkân sahibi ekranlarını deneyin",
+  // Must match DEMO_EMAIL and DEMO_PASSWORD in backend/src/tirasvakti/demo.py.
+  "demo.login": "Deneme hesabı: demo@example.com, şifre: usta-berber-demo",
   "error.cancel_window_closed": "Randevuya 2 saatten az kaldığı için artık internetten iptal edilemiyor. Lütfen dükkânı arayın.",
 } as const;
 

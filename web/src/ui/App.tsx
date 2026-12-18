@@ -72,6 +72,16 @@ export function App() {
           </Link>
           <LangSwitch />
         </header>
+        {shopData?.demo && (
+          <p role="note" className="demo-note">
+            {t("demo.note")}{" "}
+            {route.name === "login" ? (
+              <strong>{t("demo.login")}</strong>
+            ) : (
+              <Link to="/admin/login">{t("demo.try")}</Link>
+            )}
+          </p>
+        )}
         <main id="main" tabIndex={-1}>
           {/* Only the notice cannot do without the shop; other pages report their own errors. */}
           {route.name === "kvkk" && shop.status === "error" ? (

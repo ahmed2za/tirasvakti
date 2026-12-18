@@ -26,6 +26,27 @@ afterEach(() => {
 });
 
 describe("App", () => {
+  it("warns visitors on the public demo and points to the owner screens", async () => {
+    localStorage.setItem("tv-lang", "en");
+    mockApi({
+      "GET /api/shop": { status: 200, body: { ...SHOP, demo: true } },
+      "GET /api/services": { status: 200, body: SERVICES },
+      "GET /api/barbers": { status: 200, body: BARBERS },
+    });
+    renderApp("/");
+    const note = await screen.findByRole("note");
+    expect(note).toHaveTextContent("This is a demo. Data resets every night, so do not enter a real name or phone.");
+    await userEvent.click(screen.getByRole("link", { name: "Try the owner screens" }));
+    expect(window.location.pathname).toBe("/admin/login");
+    expect(screen.getByText(/demo@example\.com/)).toBeInTheDocument();
+  });
+
+  it("shows no demo note for a real shop", async () => {
+    renderApp("/");
+    await screen.findByRole("link", { name: "Usta Berber" });
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
   it("shows not found and links home without a reload", async () => {
     localStorage.setItem("tv-lang", "en");
     renderApp("/nope");
