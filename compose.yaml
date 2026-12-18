@@ -26,6 +26,7 @@ services:
       # The web container's fixed address below.
       TRUSTED_PROXIES: 10.247.30.10
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      DEMO: ${DEMO:-false}
     depends_on:
       db:
         condition: service_healthy
