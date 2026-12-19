@@ -36,3 +36,20 @@ def test_auth_service_on_postgres(engine: Engine, seed: Seed) -> None:
     auth.create_owner("Owner@Example.com", "a long test password")
     token = auth.login("owner@example.com", "a long test password")
     assert auth.owner(token).email == "owner@example.com"
+
+
+def test_extend_updates_only_when_a_day_old(engine: Engine, seed: Seed) -> None:
+    uow = SqlUnitOfWork(engine)
+    first = NOW + timedelta(days=7)
+    with uow:
+        owner_id = uow.owners.add("owner@example.com", "hash")
+        uow.sessions.add(owner_id, b"tok", first)
+        uow.sessions.extend(b"tok", first + timedelta(hours=23))
+        uow.commit()
+    with uow:
+        assert uow.sessions.owner_for(b"tok", first - timedelta(seconds=1)) is not None
+        assert uow.sessions.owner_for(b"tok", first) is None
+        uow.sessions.extend(b"tok", first + timedelta(days=2))
+        uow.commit()
+    with uow:
+        assert uow.sessions.owner_for(b"tok", first + timedelta(days=1)) is not None

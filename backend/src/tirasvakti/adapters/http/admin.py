@@ -3,14 +3,13 @@ from datetime import date, datetime, time
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Cookie, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from tirasvakti.adapters.http.ratelimit import RateLimiter
 from tirasvakti.domain.availability import WorkingHours
 from tirasvakti.domain.errors import (
-    InvalidCredentials,
     InvalidInput,
     Unauthorized,
     UnsupportedMediaType,
@@ -31,6 +30,10 @@ class LoginIn(BaseModel):
 
 class MeOut(BaseModel):
     email: str
+
+
+class TokenOut(BaseModel):
+    token: str
 
 
 class Strict(BaseModel):
@@ -159,6 +162,15 @@ class ClosedDayIO(Strict):
     note: str | None = Field(default=None, max_length=200)
 
 
+def token_of(request: Request) -> str | None:
+    # The phone sends a Bearer header; the browser sends the cookie. The header wins.
+    header = request.headers.get("authorization")
+    if header is not None:
+        scheme, _, value = header.partition(" ")
+        return value.strip() if scheme.lower() == "bearer" else ""
+    return request.cookies.get(COOKIE)
+
+
 def require_json(request: Request) -> None:
     # A cross-site HTML form cannot send application/json, so this blocks CSRF by forms.
     if request.method in {"POST", "PUT", "PATCH"}:
@@ -176,25 +188,38 @@ def admin_router(
 ) -> APIRouter:
     router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_json), Depends(no_store)])
 
-    def current_owner(tv_session: Annotated[str | None, Cookie()] = None) -> Owner:
-        if not tv_session:
+    def current_owner(request: Request) -> Owner:
+        token = token_of(request)
+        if not token:
             raise Unauthorized("sign in first")
-        return auth.owner(tv_session)
+        return auth.owner(token)
 
-    @router.post("/login", status_code=204, response_model=None)
-    def login(body: LoginIn, request: Request, response: Response) -> Response | None:
+    def sign_in(body: LoginIn, request: Request) -> str | None:
+        """The new session token, or None when this address is over the limit."""
         ip = ip_of(request)
         # Count before verifying, so parallel guesses cannot all slip past the limit.
         if not login_limiter.hit(ip):
-            return JSONResponse(
-                {"error": "rate_limited", "message": "too many failed sign-ins, try later"},
-                status_code=429,
-            )
-        try:
-            token = auth.login(body.email, body.password)
-        except InvalidCredentials:
-            raise
+            return None
+        token = auth.login(body.email, body.password)
         login_limiter.undo(ip)
+        return token
+
+    def rate_limited() -> JSONResponse:
+        return JSONResponse(
+            {"error": "rate_limited", "message": "too many failed sign-ins, try later"},
+            status_code=429,
+        )
+
+    @router.post("/tokens", response_model=None)
+    def tokens(body: LoginIn, request: Request) -> TokenOut | JSONResponse:
+        token = sign_in(body, request)
+        return rate_limited() if token is None else TokenOut(token=token)
+
+    @router.post("/login", status_code=204, response_model=None)
+    def login(body: LoginIn, request: Request, response: Response) -> Response | None:
+        token = sign_in(body, request)
+        if token is None:
+            return rate_limited()
         response.set_cookie(
             COOKIE,
             token,
@@ -207,9 +232,10 @@ def admin_router(
         return None
 
     @router.post("/logout", status_code=204)
-    def logout(response: Response, tv_session: Annotated[str | None, Cookie()] = None) -> None:
-        if tv_session:
-            auth.logout(tv_session)
+    def logout(request: Request, response: Response) -> None:
+        token = token_of(request)
+        if token:
+            auth.logout(token)
         response.delete_cookie(
             COOKIE, path="/api/admin", httponly=True, secure=cookie_secure, samesite="strict"
         )

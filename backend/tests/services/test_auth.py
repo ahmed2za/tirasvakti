@@ -71,15 +71,6 @@ def test_wrong_password_and_unknown_email_look_the_same(auth: AuthService) -> No
     assert str(wrong.value) == str(unknown.value)
 
 
-def test_session_expires_after_seven_days(auth: AuthService, clock: Clock) -> None:
-    token = auth.login("owner@example.com", PASSWORD)
-    clock.now = NOW + timedelta(days=7) - timedelta(seconds=1)
-    auth.owner(token)
-    clock.now = NOW + timedelta(days=7)
-    with pytest.raises(Unauthorized):
-        auth.owner(token)
-
-
 def test_logout_ends_the_session(auth: AuthService) -> None:
     token = auth.login("owner@example.com", PASSWORD)
     auth.logout(token)
@@ -96,3 +87,28 @@ def test_login_clears_expired_sessions(
     clock.now = NOW + timedelta(days=8)
     auth.login("owner@example.com", PASSWORD)
     assert len(uow.state.sessions) == 1
+
+
+def test_owner_extends_session_after_a_day(auth: AuthService, clock: Clock) -> None:
+    token = auth.login("owner@example.com", PASSWORD)
+    clock.now = NOW + timedelta(days=1, seconds=1)
+    auth.owner(token)
+    clock.now = NOW + timedelta(days=8)
+    assert auth.owner(token).email == "owner@example.com"
+
+
+def test_owner_does_not_extend_within_a_day(
+    uow: FakeUnitOfWork, auth: AuthService, clock: Clock
+) -> None:
+    token = auth.login("owner@example.com", PASSWORD)
+    clock.now = NOW + timedelta(hours=23)
+    auth.owner(token)
+    key = hashlib.sha256(token.encode()).digest()
+    assert uow.state.sessions[key][1] == NOW + timedelta(days=7)
+
+
+def test_session_expires_after_seven_idle_days(auth: AuthService, clock: Clock) -> None:
+    token = auth.login("owner@example.com", PASSWORD)
+    clock.now = NOW + timedelta(days=7)
+    with pytest.raises(Unauthorized):
+        auth.owner(token)

@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from types import TracebackType
 from typing import Any, Self
 from uuid import UUID
@@ -320,6 +320,16 @@ class SqlSessions:
         )
         row = self._conn.execute(query).first()
         return None if row is None else Owner(**row._mapping)
+
+    def extend(self, token_hash: bytes, expires_at: datetime) -> None:
+        self._conn.execute(
+            sessions.update()
+            .where(
+                sessions.c.token_hash == token_hash,
+                sessions.c.expires_at < expires_at - timedelta(days=1),
+            )
+            .values(expires_at=expires_at)
+        )
 
     def delete(self, token_hash: bytes) -> None:
         self._conn.execute(sessions.delete().where(sessions.c.token_hash == token_hash))

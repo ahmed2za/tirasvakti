@@ -104,3 +104,62 @@ def test_auth_answers_are_not_cached(client: TestClient) -> None:
         "/api/admin/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
     )
     assert response.headers["cache-control"] == "no-store"
+
+
+def get_token(client: TestClient, password: str = ADMIN_PASSWORD) -> tuple[int, dict[str, str]]:
+    response = client.post("/api/admin/tokens", json={"email": ADMIN_EMAIL, "password": password})
+    return response.status_code, response.json()
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_tokens_returns_token_that_works_as_bearer(client: TestClient) -> None:
+    status, body = get_token(client)
+    assert status == 200
+    assert "tv_session" not in client.cookies
+    token = body["token"]
+    me = client.get("/api/admin/me", headers=bearer(token))
+    assert me.json() == {"email": ADMIN_EMAIL}
+
+
+def test_tokens_wrong_password_401_invalid_credentials(client: TestClient) -> None:
+    status, body = get_token(client, "nope nope nope")
+    assert (status, body["error"]) == (401, "invalid_credentials")
+
+
+def test_tokens_rate_limited_shares_login_limit(client: TestClient) -> None:
+    for _ in range(5):
+        assert login(client, "guess guess") == 401
+    status, body = get_token(client)
+    assert (status, body["error"]) == (429, "rate_limited")
+
+
+def test_bearer_wins_over_cookie(client: TestClient) -> None:
+    cookie = client.post(
+        "/api/admin/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
+    ).cookies["tv_session"]
+    client.cookies.set("tv_session", cookie)
+    me = client.get("/api/admin/me", headers=bearer("not-a-real-token"))
+    assert (me.status_code, me.json()["error"]) == (401, "unauthorized")
+
+
+def test_bad_bearer_401_unauthorized(client: TestClient) -> None:
+    for header in ("Bearer not-a-real-token", "Bearer ", "Basic abc"):
+        me = client.get("/api/admin/bookings?date=2026-12-14", headers={"Authorization": header})
+        assert (me.status_code, me.json()["error"]) == (401, "unauthorized")
+
+
+def test_logout_with_bearer_deletes_session(client: TestClient) -> None:
+    token = get_token(client)[1]["token"]
+    out = client.post("/api/admin/logout", json={}, headers=bearer(token))
+    assert out.status_code == 204
+    assert client.get("/api/admin/me", headers=bearer(token)).status_code == 401
+
+
+def test_tokens_requires_json(client: TestClient) -> None:
+    response = client.post(
+        "/api/admin/tokens", data={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
+    )
+    assert (response.status_code, response.json()["error"]) == (415, "unsupported_media_type")

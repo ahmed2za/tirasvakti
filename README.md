@@ -88,7 +88,7 @@ CI runs the same checks you can run locally. In `backend/`: `uv run ruff check .
 | POST | `/api/bookings` | book; the answer holds a `cancel_token` that is shown only once |
 | POST | `/api/bookings/{id}/view`, `/cancel` | with `{"token": ...}`; cancelling closes 2 hours before the start |
 
-The owner's routes live under `/api/admin` and need the session cookie. Errors look like `{"error": "slot_unavailable", "message": "..."}`, and public responses never include a customer's name or phone number.
+The owner's routes live under `/api/admin` and need the session cookie, or a Bearer token from `POST /api/admin/tokens` for the phone app. Errors look like `{"error": "slot_unavailable", "message": "..."}`, and public responses never include a customer's name or phone number.
 
 See [SECURITY.md](SECURITY.md) for how the app protects bookings and personal data, and what it does not do.
 

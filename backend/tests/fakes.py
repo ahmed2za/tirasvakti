@@ -1,6 +1,6 @@
 import copy
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from types import TracebackType
 from typing import Self
 from uuid import UUID, uuid4
@@ -213,6 +213,11 @@ class FakeSessions:
         if found is None or found[1] <= now:
             return None
         return next(o for o in self.uow.state.owners if o.id == found[0])
+
+    def extend(self, token_hash: bytes, expires_at: datetime) -> None:
+        found = self.uow.state.sessions.get(token_hash)
+        if found is not None and found[1] < expires_at - timedelta(days=1):
+            self.uow.state.sessions[token_hash] = (found[0], expires_at)
 
     def delete(self, token_hash: bytes) -> None:
         self.uow.state.sessions.pop(token_hash, None)

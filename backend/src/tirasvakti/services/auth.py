@@ -70,10 +70,14 @@ class AuthService:
         return token
 
     def owner(self, token: str) -> Owner:
+        now = self._clock()
         with self._uow() as uow:
-            owner = uow.sessions.owner_for(_hash(token), self._clock())
-        if owner is None:
-            raise Unauthorized("sign in first")
+            owner = uow.sessions.owner_for(_hash(token), now)
+            if owner is None:
+                raise Unauthorized("sign in first")
+            # Sliding expiry: a phone used every day stays signed in; the repo writes at most daily.
+            uow.sessions.extend(_hash(token), now + timedelta(days=SESSION_DAYS))
+            uow.commit()
         return owner
 
     def logout(self, token: str) -> None:
